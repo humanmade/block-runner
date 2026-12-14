@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.0 · 2026-12-14
+
+- Convert repeated questions and answers into native Accordion blocks and supported image and copy layouts into Media & Text. Keep audio and video captions, grid images, accessible names and ordered list numbering.
+- Target WordPress 7.2 for HTML conversion, offline theme validation, registered blocks and whole sites. Use `--wordpress 7.2` for conversion and theme checks, `target.wordpress` for registered blocks and `wordpress` on the site intent. Conversion and theme checks still default to 7.1.
+- Report missing or reordered content at its source. Strict conversion now fails on `content-loss` warnings. Named iframes stay in Custom HTML when Embed would lose the name. Check `summary.unchecked` for blocks whose saved markup could not be validated.
+- Preserve recognised Math and Cover saves from newer editors. When the bundled serializer can’t reproduce one of these saves, `fix` leaves the whole document unchanged.
+- Update Wesper to 0.6.0. Refresh your site snapshot with WP-CLI to match colours, fonts, font sizes and spacing after Global Styles overrides. REST theme declarations no longer qualify for automatic matching.
+- Leave shared dependencies alone during installation and refresh the dependency locks for newly generated plugins. Existing projects keep their own lockfiles.
+
 ## 1.0.1 — 2026-11-24
 
 - Validate legacy Query blocks whose Gutenberg migration rebuilds their Post Template. Invalid markup inside the template still reports its source location.
