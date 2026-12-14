@@ -79,3 +79,12 @@ it('converts only a clear media and text pair, retaining image accessibility and
   expect(result.output).toContain('Details');
   expect((await convert(html.replace('<img', 'Before <img'))).output).toContain('wp:columns');
 });
+
+it('preserves the quote, avatar and attribution inside each grid cell', async () => {
+  const figure = '<figure><blockquote>Quote</blockquote><figcaption><span><img alt="Portrait" src="p.jpg"></span><span>Author</span></figcaption></figure>';
+  const result = await convert('<div class="grid">' + figure.repeat(2) + '</div>');
+  expect(result.output?.match(/<!-- wp:quote/g)).toHaveLength(2);
+  expect(result.output?.match(/alt="Portrait"/g)).toHaveLength(2);
+  expect(result.output?.match(/<p>Author<\/p>/g)).toHaveLength(2);
+  expect(result.items.some(item => item.code === 'content-loss')).toBe(false);
+});

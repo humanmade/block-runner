@@ -27,9 +27,9 @@ export function defaultRules(config: BlockRunnerConfig): Rule[] {
   const rules = [
     coverRule,
     accordionRule,
+    buttonsRule,
     mediaTextRule,
     columnsRule,
-    buttonsRule,
     buttonRule,
     imageRule,
     figureRule,
@@ -135,6 +135,9 @@ const accordionRule: Rule = {
 
 function mediaTextPair(node: Element, context: RuleContext) {
   if (!isContainerElement(node) || context.preserveAssetForms) return;
+  // A row inside a full-bleed cover is an overlay layout. Preserve the
+  // independent columns there instead of introducing a second media panel.
+  if (node.parentElement && findBackground(node.parentElement, context)) return;
   const cells = columnCells(node);
   if (cells.length !== 2 || cells.some(cell => !isContainerElement(cell) || findBackground(cell, context))) return;
   const [media, text] = cells;
@@ -226,6 +229,7 @@ const buttonRule: Rule = {
       return { matched: false, reason: 'not an anchor' };
     }
     return hasClassToken(node, BUTTON_TOKENS) || node.getAttribute('role') === 'button'
+      || (node.classList.contains('inline-flex') && hasClassToken(node, ['rounded']) && !!node.parentElement && isContainerElement(node.parentElement))
       || (node.parentElement && isContainerElement(node.parentElement) && hasClassToken(node.parentElement, ['cta', 'actions']))
       ? true
       : { matched: false, reason: 'anchor lacks button signal' };
@@ -309,6 +313,21 @@ const figureRule: Rule = {
     if (figcaption) {
       const check = richTextSafe(figcaption);
       if (!check.safe) {
+        // Keep a quotation editable even when the credit includes an avatar.
+        // Only split a leading, unlinked image and a single rich-text label.
+        const quote = node.firstElementChild;
+        const [avatar, label] = [...figcaption.children];
+        const image = avatar?.matches('img') ? avatar : avatar?.querySelector(':scope > img:only-child');
+        if (node.children.length === 2 && quote?.localName === 'blockquote' &&
+          figcaption.children.length === 2 && ![...figcaption.childNodes].some(child => child.nodeType === 3 && contextText(child)) &&
+          image && avatar.matches('span,img') && !contextText(avatar) && label.matches('span') && richTextSafe(label).safe) {
+          const credit = context.wp.createBlock('core/paragraph', {
+            content: richTextContent(label, context, 'core/paragraph', 'figure'),
+          }, []);
+          credit.__blockRunnerSource = context.sourceFor(label);
+          context.applyStyles(label, [credit]);
+          return [...await walkNode(quote, context), ...await walkNode(image, context), credit];
+        }
         return customHtmlFallback(node, context, check);
       }
     }
