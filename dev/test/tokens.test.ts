@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { canonicalize } from '../../src/index.js';
+import { canonicalize, convert } from '../../src/index.js';
 import { createTokenResolver } from '../../src/tokens/resolver.js';
 
 const FIXTURES = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures');
@@ -349,9 +349,12 @@ it('matches complete merged Wesper values and refuses old REST values even after
   const checked = validate(manifest);
   expect(checked.ok, JSON.stringify(checked.errors)).toBe(true);
   expect((await resolver.resolve()).colors).toEqual({ brand: '#123456' });
+  const render = () => convert('<p style="color:#123456">Brand</p>', { context, tokenResolver: 'context' });
+  expect((await render()).output).toContain('has-brand-color');
   manifest.warnings.push({ code: 'theme.test', surface: 'theme.tokens', coverage: 'partial', severity: 'info', message: 'Partial' });
   writeFileSync(context, JSON.stringify(manifest));
   expect((await resolver.resolve()).colors).toEqual({});
+  expect((await render()).output).not.toContain('has-brand-color');
   manifest.warnings = [];
   manifest.provenance.collector = 'rest';
   manifest.provenance.collectorVersion = '0.2.3';

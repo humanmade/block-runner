@@ -79,7 +79,9 @@ export function createContextTokenResolver(config: BlockRunnerConfig, options: C
           const { validate, nativeTokenCoverage } = await import('wesper');
           const { context } = validate(manifest);
           if (!context || context.theme?.settingsOrigin !== 'merged' || !context.theme.tokens?.presets) return emptyTokens();
-          presets = context.theme.tokens.presets.filter(preset => nativeTokenCoverage(context, preset.kind).coverage === 'complete');
+          const complete = new Set([...new Set(context.theme.tokens.presets.map(preset => preset.kind))]
+            .filter(kind => nativeTokenCoverage(context, kind).coverage === 'complete'));
+          presets = context.theme.tokens.presets.filter(preset => complete.has(preset.kind));
         }
         const tokens = themeTokens && Object.hasOwn(themeTokens, 'presets')
           ? parsePresetRegistry(presets)
