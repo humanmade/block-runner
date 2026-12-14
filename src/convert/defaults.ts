@@ -26,6 +26,8 @@ export function defaultRules(config: BlockRunnerConfig): Rule[] {
   const order = ruleConfig?.order ?? [];
   const rules = [
     coverRule,
+    accordionRule,
+    mediaTextRule,
     columnsRule,
     buttonsRule,
     buttonRule,
@@ -96,6 +98,64 @@ const coverRule: Rule = {
     if (background.from === 'declaration' && background.node) {
       recordConsumedBackground(block, background.node, background.url);
     }
+    return block;
+  },
+};
+
+// Require an uninterrupted set with explicit summaries. Named details can
+// share an exclusive group outside this parent and must not be regrouped.
+const accordionRule: Rule = {
+  id: 'accordion',
+  match(node) {
+    if (!isContainerElement(node) || node.children.length < 2 ||
+      [...node.childNodes].some(child => child.nodeType === 3 && contextText(child))) return false;
+    return [...node.children].every(child => {
+      const summary = child.firstElementChild;
+      return child.matches('details:not([name])') && summary?.localName === 'summary' &&
+        child.querySelectorAll(':scope > summary').length === 1 && !!contextText(summary) && richTextSafe(summary).safe;
+    });
+  },
+  async emit(node, context) {
+    const items = [];
+    for (const child of node.children) {
+      const summary = child.firstElementChild!;
+      const title = richTextContent(summary, context, 'core/accordion-heading', 'accordion');
+      const heading = context.wp.createBlock('core/accordion-heading', { title }, []);
+      heading.__blockRunnerSource = context.sourceFor(summary);
+      context.applyStyles(summary, [heading]);
+      const panel = context.wp.createBlock('core/accordion-panel', {}, await context.recurse(child, new Set([summary])));
+      const item = context.wp.createBlock('core/accordion-item', { openByDefault: child.hasAttribute('open') }, [heading, panel]);
+      item.__blockRunnerSource = context.sourceFor(child);
+      context.applyStyles(child, [item]);
+      items.push(item);
+    }
+    return context.wp.createBlock('core/accordion', { autoclose: false }, items);
+  },
+};
+
+function mediaTextPair(node: Element, context: RuleContext) {
+  if (!isContainerElement(node) || context.preserveAssetForms) return;
+  const cells = columnCells(node);
+  if (cells.length !== 2 || cells.some(cell => !isContainerElement(cell) || findBackground(cell, context))) return;
+  const [media, text] = cells;
+  const image = media.querySelector(':scope > img:only-child');
+  if (!image?.getAttribute('src') || image.matches('[srcset],[sizes],[style],[title]') || contextText(media) ||
+    media.hasAttribute('style') || text.hasAttribute('style') || text.querySelector('img,video,audio,iframe') ||
+    !text.querySelector(':scope > :is(h1,h2,h3,h4,h5,h6,p)')) return;
+  return { media, image, text };
+}
+
+const mediaTextRule: Rule = {
+  id: 'media-text',
+  match: (node, context) => !!mediaTextPair(node, context),
+  async emit(node, context) {
+    const { media, image, text } = mediaTextPair(node, context)!;
+    const block = context.wp.createBlock('core/media-text', {
+      mediaType: 'image', mediaUrl: image.getAttribute('src'), mediaAlt: image.getAttribute('alt') ?? '',
+    }, await context.recurse(text));
+    block.__blockRunnerSource = context.sourceFor(image);
+    // The two internal wrappers have no independent block style controls.
+    for (const element of [media, image, text]) context.applyStyles(element, []);
     return block;
   },
 };

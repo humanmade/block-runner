@@ -60,3 +60,22 @@ it('fails strict conversion when a custom rule silently discards repeated text o
   }
   expect(losses.every(item => item.source?.path === 'page.html' && item.source.htmlLine)).toBe(true);
 });
+
+it('promotes repeated disclosures while leaving an independent disclosure intact', async () => {
+  const detail = '<details open><summary>Question</summary><p>Answer</p></details>';
+  const group = await convert('<div>' + detail.repeat(2) + '</div>');
+  expect(group.ok).toBe(true);
+  expect(group.output?.match(/<!-- wp:accordion-item /g)).toHaveLength(2);
+  expect(group.output).toContain('"openByDefault":true');
+  expect((await convert(detail)).output).toContain('wp:details');
+});
+
+it('converts only a clear media and text pair, retaining image accessibility and text', async () => {
+  const html = '<div class="row"><div><img src="chart.png" alt="Chart"></div><div><h2>Title</h2><p>Details</p></div></div>';
+  const result = await convert(html);
+  expect(result.summary.invalid).toBe(0);
+  expect(result.output).toContain('wp:media-text');
+  expect(result.output).toContain('alt="Chart"');
+  expect(result.output).toContain('Details');
+  expect((await convert(html.replace('<img', 'Before <img'))).output).toContain('wp:columns');
+});
