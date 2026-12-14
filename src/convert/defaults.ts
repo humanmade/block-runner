@@ -440,6 +440,7 @@ const unwrapRule: Rule = {
     if (!isContainerElement(node)) {
       return { matched: false, reason: 'not a wrapper container' };
     }
+    if (node.matches('[aria-label],[aria-labelledby]')) return false;
     return hasClassToken(node, WRAPPER_TOKENS)
       ? true
       : { matched: false, reason: 'not an inner wrapper' };
@@ -449,19 +450,32 @@ const unwrapRule: Rule = {
   },
 };
 
+function groupLabel(node: Element, context: RuleContext): string | undefined {
+  const ids = node.getAttribute('aria-labelledby')?.trim().split(/\s+/);
+  if (ids?.length) {
+    const labels = ids.map(id => node.ownerDocument.getElementById(id));
+    if (labels.every(label => label && contextText(label))) {
+      context.warn('Group label copied from aria-labelledby into a static native aria-label', node, 'core/group', 'group');
+      return labels.map(label => contextText(label!)).join(' ');
+    }
+  }
+  return node.getAttribute('aria-label') ?? undefined;
+}
+
 const groupRule: Rule = {
   id: 'group',
   match(node) {
     if (!isContainerElement(node)) {
       return { matched: false, reason: 'not a generic container' };
     }
-    const hasUsefulChildren = [...node.childNodes].some((child) => contextText(child).length > 0);
+    const hasUsefulChildren = node.children.length > 0 || [...node.childNodes].some((child) => contextText(child).length > 0);
     return hasUsefulChildren ? true : { matched: false, reason: 'empty container' };
   },
   async emit(node, context) {
     const tagName = node.tagName.toLowerCase();
     const attrs: Record<string, unknown> = {
       tagName: tagName === 'div' ? undefined : tagName,
+      ariaLabel: groupLabel(node, context),
     };
     removeUndefined(attrs);
     const block = context.wp.createBlock('core/group', attrs, await context.recurse(node));
@@ -748,10 +762,13 @@ function findBackground(node: Element, context?: RuleContext): FoundBackground |
 }
 
 function likelyDecorativeImage(element: Element): boolean {
+  // Object-fit utilities are common on informative images. A non-empty
+  // alternative takes precedence over a class suggesting decoration.
+  if (element.getAttribute('alt')?.trim()) return false;
   return (
     element.getAttribute('aria-hidden') === 'true' ||
     element.getAttribute('role') === 'presentation' ||
-    /\b(bg|background|hero|cover)\b/i.test(classOf(element))
+    /(?:^|\s)(?:bg|background|hero|cover)(?:\s|$)/i.test(classOf(element))
   );
 }
 

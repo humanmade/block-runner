@@ -32,7 +32,7 @@ export function preservationWarnings(dom: JSDOM, output: string, path?: string):
   }
   for (const [selector, field] of [
     ['a[href]', 'href'], ['img[alt]', 'alt'], ['[aria-label]', 'aria-label'],
-    ['[aria-labelledby]', 'aria-labelledby'], ['video[poster]', 'poster'],
+    ['video[poster]', 'poster'],
     ['iframe[title]', 'title'], ['ol[start]', 'start'], ['ol[reversed]', 'reversed'],
   ] as const) {
     const value = (el: Element) => field === 'reversed' ? true : el.getAttribute(field);
@@ -43,6 +43,16 @@ export function preservationWarnings(dom: JSDOM, output: string, path?: string):
       if (match < 0) lost(el, field);
       else next = match + 1;
     }
+  }
+  // A Group can carry a resolved name, but cannot point at a live label.
+  const names = [...saved.querySelectorAll('[aria-label],[aria-labelledby]')];
+  for (const el of source.querySelectorAll('[aria-labelledby]')) {
+    const ids = el.getAttribute('aria-labelledby')!;
+    const label = ids.trim().split(/\s+/).map(id => source.ownerDocument.getElementById(id)?.textContent?.trim()).join(' ');
+    const match = names.findIndex(name => name.getAttribute('aria-labelledby') === ids ||
+      (!!label && normalize(name.getAttribute('aria-label') ?? '') === normalize(label)));
+    if (match < 0) lost(el, 'aria-labelledby');
+    else names.splice(match, 1);
   }
   return warnings;
 }

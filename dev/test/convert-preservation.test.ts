@@ -88,3 +88,12 @@ it('preserves the quote, avatar and attribution inside each grid cell', async ()
   expect(result.output?.match(/<p>Author<\/p>/g)).toHaveLength(2);
   expect(result.items.some(item => item.code === 'content-loss')).toBe(false);
 });
+
+it('keeps section names and informative images with object-fit utility classes', async () => {
+  const html = '<section aria-labelledby="name"><h2 id="name">Pricing</h2><div><img class="object-cover" src="photo" alt="A chart"></div></section>';
+  const result = await convert(html);
+  expect(result.output).toContain('aria-label="Pricing"');
+  expect(result.output).toContain('alt="A chart"');
+  expect(result.output).not.toContain('wp:cover');
+  expect(result.items.some(item => item.code === 'content-loss')).toBe(false);
+});
