@@ -17,9 +17,16 @@ try {
     throw new Error('npm pack did not return exactly one tarball.');
   }
   const tarball = path.join(packDirectory, details[0].filename);
-  writeFileSync(path.join(consumer, 'package.json'), '{"private":true}\n');
+  // A consumer can use the same media packages independently of Block Runner.
+  const dependencies = { '@wordpress/vips': '5.3.0', 'wasm-vips': '0.0.19' };
+  writeFileSync(path.join(consumer, 'package.json'), JSON.stringify({ private: true, dependencies }));
 
   run('npm', ['install', '--engine-strict', '--no-audit', '--no-fund', tarball], consumer);
+  for (const name of Object.keys(dependencies)) {
+    if (!existsSync(path.join(consumer, 'node_modules', name, 'package.json'))) {
+      throw new Error('Missing consumer dependency after installation: ' + name);
+    }
+  }
   const cli = path.join(consumer, 'node_modules', 'block-runner', 'dist', 'cli.js');
   const version = run(process.execPath, [cli, '--version'], consumer).stdout.trim();
   const packageVersion = JSON.parse(readFileSync(path.join(consumer, 'node_modules', 'block-runner', 'package.json'), 'utf8')).version;
