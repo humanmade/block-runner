@@ -111,11 +111,20 @@ package, installer, and activation checks are run with `npm run release:check`;
 see [`dev/release/0.9-testing`](https://github.com/humanmade/block-runner/blob/main/dev/release/0.9-testing/README.md) for the receipt matrix and the
 draft product-preview brief.
 
+## Upstream checks
+
+CI tests Node 24.24.0 and 26.15.0 and installs the packed consumer on 22.24.0.
+The weekly [compatibility workflow](../.github/workflows/upstream.yml) compares the pinned
+WordPress branches, Gutenberg version and schema hashes with upstream, audits the project
+and both plugin lockfiles, then exercises conversion and real editor saves. Run
+`node scripts/check-wordpress-upstream.mjs` for the network comparison alone.
+Review any differences before changing the pins. The workflow has read-only permissions.
+
 ## WordPress and Gutenberg compatibility probe
 
 The development compatibility suite builds the existing pattern-override plugin once,
 then installs the same ZIP in three sequential, isolated PHP 8.3 environments:
-WordPress 7.1; WordPress 7.1.3; and WordPress 7.1.3 with Gutenberg 24.2.0.
+WordPress 7.1.5, WordPress 7.2 and WordPress 7.2 with Gutenberg 24.6.0.
 It uses ports 8891–8893 and refuses to claim an already-running lane.
 
 ```sh

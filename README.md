@@ -53,10 +53,24 @@ The JSON report includes `ok`, block counts, warnings and source locations. Revi
 | Check or repair a block theme | `validate <theme-dir>` / `fix <theme-dir> --write` | Folder, schema and reference checks; eligible markup repairs |
 | Compile and manage a native whole site | `site compile` / `plan` / `apply` / `drift` / `pull` | Local theme bundle, reviewed plan, owned WordPress changes and staged theme edits |
 
+### Choose the WordPress target
+
+| Workflow | Default | To target 7.2 |
+| --- | --- | --- |
+| Convert HTML or check a theme | 7.1 capabilities and schema | Pass `--wordpress 7.2` or `{ wordpress: '7.2' }` in the library |
+| Compile and manage a site | 7.1 schema, either supported runtime | Set `"wordpress": "7.2"` on the site intent to require that family |
+| Author a registered block | 7.1 block schema | Set `target.wordpress` in the plan before preview and confirmation |
+| Prove generated blocks | 7.1.5 release environment | The separate [compatibility suite](docs/development.md#wordpress-and-gutenberg-compatibility-probe) compares 7.2 with and without Gutenberg 24.6.0 |
+
+The target selects offline data. Conversion still uses a shared, pinned Gutenberg serializer.
+Check the saved result in the destination editor. Review `summary.unchecked` for blocks the gate
+could not validate and `content-loss` warnings for missing or reordered material. Strict conversion
+fails on these losses. A valid block tree can still look different in another theme.
+
 For a block theme, pass its directory to check each discovered template, part and pattern. Pattern
 PHP metadata headers are preserved and excluded from block counts; patterns with PHP in the body
-are reported and skipped. A present `theme.json` is also checked against the pinned WordPress 7.1
-schema; `fix --write` never rewrites it and only canonicalises eligible markup files in place.
+are reported and skipped. A present `theme.json` is also checked against the selected offline schema.
+`fix --write` leaves it alone and only canonicalises eligible markup files in place.
 Validation also warns when referenced parts, patterns or declared presets cannot be resolved from
 the theme folder. Preset kinds with core defaults enabled are reported as skipped:
 
@@ -157,7 +171,7 @@ These are page-content conversion results, not measurements of registered-block 
 | Custom HTML conversion rules | [Runnable extension example](https://github.com/humanmade/block-runner/blob/main/docs/extending.md) |
 | Repository checks and benchmarks | [Development guide](https://github.com/humanmade/block-runner/blob/main/docs/development.md) |
 
-The bundled `context` command uses Wesper **0.5.0**. See the [site-context reference](https://github.com/humanmade/block-runner/blob/main/docs/reference.md#site-context-from-wesper) for what the manifest supplies and its limitations.
+The bundled `context` command uses Wesper **0.6.0**. See the [site-context reference](https://github.com/humanmade/block-runner/blob/main/docs/reference.md#site-context-from-wesper) for what the manifest supplies and its limitations.
 
 For a real WordPress Site Editor save check of a local block theme, run `block-runner proof --theme <theme-directory> --wp-env-config <wp-env.json>`. The config supplies PHP, a fixed local port and local dependency plugins; `autoPort` is refused. The proof verifies its browser target, then saves each template and part from the mounted editor state and compares a fresh REST read with the pinned source.
 

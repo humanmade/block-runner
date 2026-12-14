@@ -71,6 +71,8 @@ export interface SiteAssetUse {
 
 /** Caller-authored whole-site input. All collections are explicit, including empty collections. */
 export interface SiteIntent {
+  /** Omission compiles the 7.1 subset and permits either supported runtime. */
+  wordpress?: import('../wordpress.js').WordPressTarget;
   version: 1;
   siteId: string;
   /** Explicit logical identity of the page at `/`. */

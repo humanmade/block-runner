@@ -1,3 +1,5 @@
+import { authoringTarget } from '../wordpress.js';
+import WORDPRESS_BLOCK_SCHEMA_7_2 from './vendor/wordpress-block.schema.7.2.json';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { parse as parseJavaScript } from '@babel/parser';
@@ -239,7 +241,7 @@ export function compileRegisteredBlock(input: AuthoringPlan): GeneratedRegistere
   const manifest: GeneratedSourceManifest = {
     templateVersion: REGISTERED_BLOCK_TEMPLATE_VERSION,
     sourcePlanHash,
-    registry: authoringRegistryIdentity(),
+    registry: authoringRegistryIdentity(authoringTarget(plan.target.wordpress)),
     files: [...files, ...assets].map((file) => ({
       path: file.path,
       kind: file.kind,
@@ -375,7 +377,7 @@ function renderFontStyles(plan: AuthoringPlan, assets: readonly GeneratedAssetFi
 export function emitBlockJson(plan: Pick<AuthoringPlan, 'target'>, allowedBlocks: string[] = []): string {
   const metadata: Record<string, JsonValue> = {
     ...(plan.target.metadata ?? {}),
-    $schema: WORDPRESS_BLOCK_SCHEMA_URL,
+    $schema: `https://schemas.wp.org/wp/${authoringTarget(plan.target.wordpress)}/block.json`,
     apiVersion: 3,
     name: plan.target.name,
     title: plan.target.title,
@@ -620,7 +622,9 @@ function validateGeneratedBlockMetadata(metadata: unknown): void {
 
 /** Validate metadata with the pinned WordPress API-v3 JSON schema through AJV, never a Zod subset. */
 export function validateBlockMetadata(metadata: unknown): void {
-  const validate = new Ajv({ allErrors: true, strict: false }).compile(WORDPRESS_BLOCK_SCHEMA_7_1);
+  const schema = (metadata as { $schema?: unknown } | null)?.$schema === 'https://schemas.wp.org/wp/7.2/block.json'
+    ? WORDPRESS_BLOCK_SCHEMA_7_2 : WORDPRESS_BLOCK_SCHEMA_7_1;
+  const validate = new Ajv({ allErrors: true, strict: false }).compile(schema);
   if (!validate(metadata)) {
     const details = validate.errors?.map((error) => `${error.instancePath || '$'} ${error.message ?? 'is invalid'}`).join('; ');
     throw new AuthoringGenerationError(`metadata-schema-invalid: ${details ?? 'unknown schema error'}`, 'block.json');

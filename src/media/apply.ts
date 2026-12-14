@@ -20,17 +20,21 @@ async function visit(
   config: BlockRunnerConfig,
   warnings: ReportItem[],
 ): Promise<void> {
-  if ((block.name === 'core/cover' || block.name === 'core/image') && typeof block.attributes.url === 'string') {
+  const pair = block.name === 'core/media-text' && block.attributes.mediaType === 'image';
+  const urlKey = pair ? 'mediaUrl' : 'url';
+  const idKey = pair ? 'mediaId' : 'id';
+  const url = block.attributes[urlKey];
+  if ((pair || block.name === 'core/cover' || block.name === 'core/image') && typeof url === 'string') {
     const kind = block.name === 'core/cover' ? 'cover' : 'image';
-    if (typeof block.attributes.id !== 'number') {
+    if (typeof block.attributes[idKey] !== 'number') {
       const result = await resolver.resolve({
-        urlOrPath: block.attributes.url,
+        urlOrPath: url,
         kind,
         source: block.__blockRunnerSource,
       });
-      block.attributes.url = result.url;
+      block.attributes[urlKey] = result.url;
       if (typeof result.id === 'number') {
-        block.attributes.id = result.id;
+        block.attributes[idKey] = result.id;
       }
 
       if (!result.resolved || result.id == null) {

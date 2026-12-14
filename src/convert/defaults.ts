@@ -1,4 +1,5 @@
 import { BlockRunnerConfig, Rule, RuleContext, WpBlock } from '../types.js';
+import { walkNode } from './walk.js';
 import { recordConsumedBackground } from '../styles/provenance.js';
 import {
   classOf,
@@ -6,6 +7,8 @@ import {
   getEffectiveBackgroundUrl,
   isContainerElement,
   isForeignElement,
+  isCommentNode,
+  isWhitespaceText,
 } from './dom.js';
 import { RichTextCheck, cleanRichText, richTextSafe } from './richtext.js';
 import { createHtmlFallback } from './fallback.js';
@@ -23,8 +26,10 @@ export function defaultRules(config: BlockRunnerConfig): Rule[] {
   const order = ruleConfig?.order ?? [];
   const rules = [
     coverRule,
-    columnsRule,
+    accordionRule,
     buttonsRule,
+    mediaTextRule,
+    columnsRule,
     buttonRule,
     imageRule,
     figureRule,
@@ -76,10 +81,13 @@ const coverRule: Rule = {
     }
 
     const tagName = node.tagName.toLowerCase();
+    // Cover has no native accessible name. Keep the named landmark on a
+    // Group and let its child Cover own the image and the overlay.
+    const ariaLabel = groupLabel(node, context);
     const attrs: Record<string, unknown> = {
       url: background.url,
       dimRatio: 0,
-      tagName: tagName === 'div' ? undefined : tagName,
+      tagName: ariaLabel || tagName === 'div' ? undefined : tagName,
       align: 'full',
     };
     removeUndefined(attrs);
@@ -93,6 +101,72 @@ const coverRule: Rule = {
     if (background.from === 'declaration' && background.node) {
       recordConsumedBackground(block, background.node, background.url);
     }
+    if (ariaLabel) {
+      const group = context.wp.createBlock('core/group', { ariaLabel, tagName, align: 'full' }, [block]);
+      group.__blockRunnerSource = context.sourceFor(node);
+      return group;
+    }
+    return block;
+  },
+};
+
+// Require an uninterrupted set with explicit summaries. Named details can
+// share an exclusive group outside this parent and must not be regrouped.
+const accordionRule: Rule = {
+  id: 'accordion',
+  match(node) {
+    if (!isContainerElement(node) || node.children.length < 2 ||
+      [...node.childNodes].some(child => child.nodeType === 3 && contextText(child))) return false;
+    return [...node.children].every(child => {
+      const summary = child.firstElementChild;
+      return child.matches('details:not([name])') && summary?.localName === 'summary' &&
+        child.querySelectorAll(':scope > summary').length === 1 && !!contextText(summary) && richTextSafe(summary).safe;
+    });
+  },
+  async emit(node, context) {
+    const items = [];
+    for (const child of node.children) {
+      const summary = child.firstElementChild!;
+      const title = richTextContent(summary, context, 'core/accordion-heading', 'accordion');
+      const heading = context.wp.createBlock('core/accordion-heading', { title }, []);
+      heading.__blockRunnerSource = context.sourceFor(summary);
+      context.applyStyles(summary, [heading]);
+      const panel = context.wp.createBlock('core/accordion-panel', {}, await context.recurse(child, new Set([summary])));
+      const item = context.wp.createBlock('core/accordion-item', { openByDefault: child.hasAttribute('open') }, [heading, panel]);
+      item.__blockRunnerSource = context.sourceFor(child);
+      context.applyStyles(child, [item]);
+      items.push(item);
+    }
+    return context.wp.createBlock('core/accordion', { autoclose: false }, items);
+  },
+};
+
+function mediaTextPair(node: Element, context: RuleContext) {
+  if (!isContainerElement(node) || context.preserveAssetForms) return;
+  // A row inside a full-bleed cover is an overlay layout. Preserve the
+  // independent columns there instead of introducing a second media panel.
+  if (node.parentElement && findBackground(node.parentElement, context)) return;
+  const cells = columnCells(node);
+  if (cells.length !== 2 || cells.some(cell => !isContainerElement(cell) || findBackground(cell, context))) return;
+  const [media, text] = cells;
+  const image = media.querySelector(':scope > img:only-child');
+  if (!image?.getAttribute('src') || image.matches('[srcset],[sizes],[style],[title]') || contextText(media) ||
+    media.hasAttribute('style') || text.hasAttribute('style') || text.querySelector('img,video,audio,iframe') ||
+    !text.querySelector(':scope > :is(h1,h2,h3,h4,h5,h6,p)')) return;
+  return { media, image, text };
+}
+
+const mediaTextRule: Rule = {
+  id: 'media-text',
+  match: (node, context) => !!mediaTextPair(node, context),
+  async emit(node, context) {
+    const { media, image, text } = mediaTextPair(node, context)!;
+    const block = context.wp.createBlock('core/media-text', {
+      mediaType: 'image', mediaUrl: image.getAttribute('src'), mediaAlt: image.getAttribute('alt') ?? '',
+    }, await context.recurse(text));
+    block.__blockRunnerSource = context.sourceFor(image);
+    // The two internal wrappers have no independent block style controls.
+    for (const element of [media, image, text]) context.applyStyles(element, []);
     return block;
   },
 };
@@ -112,11 +186,14 @@ const columnsRule: Rule = {
   async emit(node, context) {
     const columns = await Promise.all(
       columnCells(node).map(async (cell) => {
-        const block = context.wp.createBlock('core/column', {}, await context.recurse(cell));
+        // Leaf cells must be walked themselves. Only unwrap structural containers.
+        const wrapper = isContainerElement(cell) && !findBackground(cell, context);
+        const children = wrapper ? await context.recurse(cell) : await walkNode(cell, context);
+        const block = context.wp.createBlock('core/column', {}, children);
         block.__blockRunnerSource = context.sourceFor(cell);
         // Cells are turned into columns directly, bypassing walkNode — so the walker's styling hook
         // never runs on them. Ledger the cell's own CSS here, after the structural decision.
-        context.applyStyles(cell, [block]);
+        if (wrapper) context.applyStyles(cell, [block]);
         return block;
       }),
     );
@@ -130,6 +207,9 @@ const buttonsRule: Rule = {
   id: 'buttons',
   match(node) {
     const anchors = directAnchors(node);
+    if (!anchors.length || [...node.childNodes].some((child) =>
+      !isWhitespaceText(child) && !isCommentNode(child) && !anchors.some((anchor) => anchor === child)
+    )) return { matched: false, reason: 'not exclusively links' };
     const classSignal = hasClassToken(node, ['buttons', 'button', 'cta', 'actions']);
     return anchors.length > 1 || (classSignal && anchors.length > 0)
       ? true
@@ -157,6 +237,8 @@ const buttonRule: Rule = {
       return { matched: false, reason: 'not an anchor' };
     }
     return hasClassToken(node, BUTTON_TOKENS) || node.getAttribute('role') === 'button'
+      || (node.classList.contains('inline-flex') && hasClassToken(node, ['rounded']) && !!node.parentElement && isContainerElement(node.parentElement))
+      || (node.parentElement && isContainerElement(node.parentElement) && hasClassToken(node.parentElement, ['cta', 'actions']))
       ? true
       : { matched: false, reason: 'anchor lacks button signal' };
   },
@@ -186,7 +268,7 @@ const imageRule: Rule = {
     const children = [...node.children];
     const images = children.filter((child) => child.tagName.toLowerCase() === 'img');
     const extras = children.filter((child) => !['img', 'figcaption'].includes(child.tagName.toLowerCase()));
-    return images.length === 1 && extras.length === 0
+    return images.length === 1 && extras.length === 0 && simpleFigure(node)
       ? true
       : { matched: false, reason: 'not a lone single-image figure' };
   },
@@ -215,6 +297,11 @@ const imageRule: Rule = {
   },
 };
 
+function simpleFigure(node: Element): boolean {
+  return node.querySelectorAll(':scope > figcaption').length <= 1 &&
+    ![...node.childNodes].some((child) => child.nodeType === 3 && contextText(child));
+}
+
 const CAPTIONABLE_BLOCKS = new Set(['core/image', 'core/video', 'core/audio', 'core/table', 'core/embed']);
 
 // A <figure> that isn't a plain image (imageRule claims those first) — dispatch by delegating
@@ -227,9 +314,28 @@ const figureRule: Rule = {
   },
   async emit(node, context) {
     const figcaption = node.querySelector(':scope > figcaption');
+    if (!simpleFigure(node) || (figcaption && figcaption !== node.lastElementChild)) {
+      context.warn('Nonstandard figure order preserved as Custom HTML fallback', node, 'core/html', 'figure');
+      return createHtmlFallback(context.wp, node.outerHTML);
+    }
     if (figcaption) {
       const check = richTextSafe(figcaption);
       if (!check.safe) {
+        // Keep a quotation editable even when the credit includes an avatar.
+        // Only split a leading, unlinked image and a single rich-text label.
+        const quote = node.firstElementChild;
+        const [avatar, label] = [...figcaption.children];
+        const image = avatar?.matches('img') ? avatar : avatar?.querySelector(':scope > img:only-child');
+        if (node.children.length === 2 && quote?.localName === 'blockquote' &&
+          figcaption.children.length === 2 && ![...figcaption.childNodes].some(child => child.nodeType === 3 && contextText(child)) &&
+          image && avatar.matches('span,img') && !contextText(avatar) && label.matches('span') && richTextSafe(label).safe) {
+          const credit = context.wp.createBlock('core/paragraph', {
+            content: richTextContent(label, context, 'core/paragraph', 'figure'),
+          }, []);
+          credit.__blockRunnerSource = context.sourceFor(label);
+          context.applyStyles(label, [credit]);
+          return [...await walkNode(quote, context), ...await walkNode(image, context), credit];
+        }
         return customHtmlFallback(node, context, check);
       }
     }
@@ -240,7 +346,7 @@ const figureRule: Rule = {
     const children = [...node.children];
     const images = children.filter((child) => child.tagName.toLowerCase() === 'img');
     const nonImageContent = children.filter((child) => !['img', 'figcaption'].includes(child.tagName.toLowerCase()));
-    if (images.length > 1 && nonImageContent.length === 0) {
+    if (images.length > 1 && nonImageContent.length === 0 && simpleFigure(node)) {
       const imageBlocks = images.map((img) => {
         const image = context.wp.createBlock('core/image', {
           url: img.getAttribute('src') ?? '',
@@ -260,21 +366,16 @@ const figureRule: Rule = {
     }
     const inner = await context.recurse(node, skip);
 
-    if (inner.length === 1) {
-      const [block] = inner;
-      if (caption && CAPTIONABLE_BLOCKS.has(block.name)) {
-        block.attributes.caption = caption;
-      } else if (caption) {
-        context.warn('figcaption dropped — inner block does not support a caption', figcaption!, block.name, 'figure');
-      }
-      block.__blockRunnerSource ??= context.sourceFor(node);
-      return block;
+    if (inner.length === 1 && !caption) return inner[0];
+    if (caption && inner.length === 1 && CAPTIONABLE_BLOCKS.has(inner[0].name) && !String(inner[0].attributes.caption ?? "")) {
+      inner[0].attributes.caption = caption;
+      return inner[0];
     }
-
-    // Multiple or no children → a group keeps them together (caption, if any, is not
-    // representable on a group, so surface it rather than drop it silently).
     if (caption) {
-      context.warn('figcaption dropped — figure has no single captionable block', figcaption!, 'core/group', 'figure');
+      context.warn('Figure caption preserved as a separate paragraph because the content cannot take a native caption', figcaption!, 'core/paragraph', 'figure');
+      const label = context.wp.createBlock('core/paragraph', { content: caption }, []);
+      label.__blockRunnerSource = context.sourceFor(figcaption!);
+      inner.push(label);
     }
     const group = context.wp.createBlock('core/group', {}, inner);
     group.__blockRunnerSource = context.sourceFor(node);
@@ -328,6 +429,11 @@ const listRule: Rule = {
     return /^(ul|ol)$/i.test(node.tagName) ? true : { matched: false, reason: 'not a list' };
   },
   async emit(node, context) {
+    const numbered = node.querySelector('li[value]');
+    if (numbered) {
+      context.warn('explicit item numbering preserved as Custom HTML fallback', numbered, 'core/html', 'list');
+      return createHtmlFallback(context.wp, node.outerHTML);
+    }
     const check = richTextSafe(node, { structural: LIST_STRUCTURAL });
     if (!check.safe) {
       return customHtmlFallback(node, context, check);
@@ -342,6 +448,7 @@ const unwrapRule: Rule = {
     if (!isContainerElement(node)) {
       return { matched: false, reason: 'not a wrapper container' };
     }
+    if (node.matches('[aria-label],[aria-labelledby]')) return false;
     return hasClassToken(node, WRAPPER_TOKENS)
       ? true
       : { matched: false, reason: 'not an inner wrapper' };
@@ -351,19 +458,32 @@ const unwrapRule: Rule = {
   },
 };
 
+function groupLabel(node: Element, context: RuleContext): string | undefined {
+  const ids = node.getAttribute('aria-labelledby')?.trim().split(/\s+/);
+  if (ids?.length) {
+    const labels = ids.map(id => node.ownerDocument.getElementById(id));
+    if (labels.every(label => label && contextText(label))) {
+      context.warn('Group label copied from aria-labelledby into a static native aria-label', node, 'core/group', 'group');
+      return labels.map(label => contextText(label!)).join(' ');
+    }
+  }
+  return node.getAttribute('aria-label') ?? undefined;
+}
+
 const groupRule: Rule = {
   id: 'group',
   match(node) {
     if (!isContainerElement(node)) {
       return { matched: false, reason: 'not a generic container' };
     }
-    const hasUsefulChildren = [...node.childNodes].some((child) => contextText(child).length > 0);
+    const hasUsefulChildren = node.children.length > 0 || [...node.childNodes].some((child) => contextText(child).length > 0);
     return hasUsefulChildren ? true : { matched: false, reason: 'empty container' };
   },
   async emit(node, context) {
     const tagName = node.tagName.toLowerCase();
     const attrs: Record<string, unknown> = {
       tagName: tagName === 'div' ? undefined : tagName,
+      ariaLabel: groupLabel(node, context),
     };
     removeUndefined(attrs);
     const block = context.wp.createBlock('core/group', attrs, await context.recurse(node));
@@ -444,10 +564,9 @@ const videoRule: Rule = {
     return node.tagName.toLowerCase() === 'video' ? true : { matched: false, reason: 'not a video' };
   },
   async emit(node, context) {
-    const src = directMediaSrc(node);
+    const src = directMediaSrc(node, context);
     if (!src) {
-      // Multi-<source> or blob video — core/video can't represent it; keep it verbatim.
-      context.warn('video without a direct src emitted as Custom HTML fallback', node, 'core/html', 'video');
+      context.warn('video without a single representable source emitted as Custom HTML fallback', node, 'core/html', 'video');
       const html = createHtmlFallback(context.wp, node.outerHTML);
       html.__blockRunnerSource = context.sourceFor(node);
       return html;
@@ -461,8 +580,11 @@ const videoRule: Rule = {
     const attrs: Record<string, unknown> = {
       src,
       poster: node.getAttribute('poster') ?? undefined,
+      preload: node.getAttribute('preload') ?? undefined,
       loop: node.hasAttribute('loop') || undefined,
       autoplay: node.hasAttribute('autoplay') || undefined,
+      controls: node.hasAttribute('controls'),
+      playsInline: node.hasAttribute('playsinline') || undefined,
       muted: node.hasAttribute('muted') || undefined,
       tracks: tracks.length > 0 ? tracks : undefined,
     };
@@ -479,15 +601,16 @@ const audioRule: Rule = {
     return node.tagName.toLowerCase() === 'audio' ? true : { matched: false, reason: 'not an audio' };
   },
   async emit(node, context) {
-    const src = directMediaSrc(node);
+    const src = directMediaSrc(node, context);
     if (!src) {
-      context.warn('audio without a direct src emitted as Custom HTML fallback', node, 'core/html', 'audio');
+      context.warn('audio without a single representable source emitted as Custom HTML fallback', node, 'core/html', 'audio');
       const html = createHtmlFallback(context.wp, node.outerHTML);
       html.__blockRunnerSource = context.sourceFor(node);
       return html;
     }
     const attrs: Record<string, unknown> = {
       src,
+      preload: node.getAttribute('preload') ?? undefined,
       loop: node.hasAttribute('loop') || undefined,
       autoplay: node.hasAttribute('autoplay') || undefined,
     };
@@ -583,6 +706,10 @@ const embedRule: Rule = {
     if (!embed) {
       return null;
     }
+    if (node.hasAttribute('title') || node.matches('[aria-label],[aria-labelledby]')) {
+      context.warn('Named iframe preserved as Custom HTML fallback because Embed cannot save its accessible name', node, 'core/html', 'embed');
+      return createHtmlFallback(context.wp, node.outerHTML);
+    }
     const block = context.wp.createBlock('core/embed', {
       url: embed.url,
       type: 'video',
@@ -631,7 +758,8 @@ function findBackground(node: Element, context?: RuleContext): FoundBackground |
 
   for (const child of [...node.children]) {
     const childUrl = getEffectiveBackgroundUrl(child, context?.cssClassRules);
-    if (childUrl) {
+    // Lift empty decorative layers only. A content-bearing child owns its background.
+    if (childUrl && isContainerElement(child) && !child.children.length && !contextText(child)) {
       return { url: childUrl, node: child, from: 'declaration' };
     }
     if (child.tagName.toLowerCase() === 'img' && likelyDecorativeImage(child)) {
@@ -646,16 +774,19 @@ function findBackground(node: Element, context?: RuleContext): FoundBackground |
 }
 
 function likelyDecorativeImage(element: Element): boolean {
+  // Object-fit utilities are common on informative images. A non-empty
+  // alternative takes precedence over a class suggesting decoration.
+  if (element.getAttribute('alt')?.trim()) return false;
   return (
     element.getAttribute('aria-hidden') === 'true' ||
     element.getAttribute('role') === 'presentation' ||
-    /\b(bg|background|hero|cover)\b/i.test(classOf(element))
+    /(?:^|\s)(?:bg|background|hero|cover)(?:\s|$)/i.test(classOf(element))
   );
 }
 
 function columnCells(node: Element): Element[] {
   const children = [...node.children].filter((child) => child.tagName.toLowerCase() !== 'style');
-  if (children.length < 2) {
+  if (children.length < 2 || [...node.childNodes].some((child) => child.nodeType === 3 && contextText(child))) {
     return [];
   }
 
@@ -709,7 +840,15 @@ async function emitListBlock(node: Element, context: RuleContext): Promise<WpBlo
         return item;
       }),
   );
-  const block = context.wp.createBlock('core/list', { ordered }, items);
+  const attrs: Record<string, unknown> = { ordered };
+  if (ordered) {
+    if (node.hasAttribute('start')) attrs.start = (node as HTMLOListElement).start;
+    if (node.hasAttribute('reversed')) attrs.reversed = true;
+    const type = node.getAttribute('type');
+    const styles = new Map([['a', 'lower-alpha'], ['A', 'upper-alpha'], ['i', 'lower-roman'], ['I', 'upper-roman']]);
+    if (type && styles.has(type)) attrs.type = styles.get(type);
+  }
+  const block = context.wp.createBlock('core/list', attrs, items);
   block.__blockRunnerSource = context.sourceFor(node);
   return block;
 }
@@ -751,9 +890,23 @@ function warnShortcode(node: Element, context: RuleContext, block: string, rule:
   }
 }
 
-function directMediaSrc(node: Element): string | undefined {
-  const src = node.getAttribute('src')?.trim();
-  return src || undefined;
+function directMediaSrc(node: Element, context: RuleContext): string | undefined {
+  const kind = node.localName;
+  const sources = [...node.querySelectorAll(':scope > source')];
+  if (sources.length > 1 || (sources.length && node.hasAttribute('src'))) return;
+  if ([...node.children].some((child) => child.localName !== 'source' &&
+    !(kind === 'video' && child.localName === 'track' && !child.hasAttribute('default')))) return;
+  const source = sources[0] ?? node;
+  if (sources.length && (source.hasAttribute('media') ||
+    (source.hasAttribute('type') && !source.getAttribute('type')?.startsWith(kind + '/')))) return;
+  const src = source.getAttribute('src')?.trim();
+  if (!src || /^blob:/i.test(src)) return;
+  const text = contextText(node);
+  if (text) {
+    if (text !== `Your browser does not support the ${kind} element.`) return;
+    context.warn('Native media omits the browser compatibility message', node, 'core/' + kind, kind);
+  }
+  return src;
 }
 
 function tableSectionRows(table: Element, section: 'thead' | 'tfoot'): Element[] {
@@ -809,6 +962,8 @@ function detectEmbed(src: string): { provider: string; url: string } | undefined
     return undefined;
   }
   const host = url.hostname.toLowerCase();
+  if (url.hash || url.username || url.password || url.port ||
+    (url.search && !(url.pathname === '/watch' && /^\?v=[\w-]{11}$/.test(url.search)))) return;
 
   if (host === 'www.youtube.com' || host === 'youtube.com') {
     const embed = url.pathname.match(/^\/embed\/([\w-]{11})$/);

@@ -92,8 +92,11 @@ export function validateSiteIntent(input: unknown, diagnostics: SiteInputDiagnos
     return undefined;
   }
 
-  checkKeys(input, ['version', 'siteId', 'homePageId', 'theme', 'templates', 'parts', 'patterns', 'syncedPatterns', 'pages', 'assets', 'assetUses'], '', diagnostics);
+  checkKeys(input, ['version', 'wordpress', 'siteId', 'homePageId', 'theme', 'templates', 'parts', 'patterns', 'syncedPatterns', 'pages', 'assets', 'assetUses'], '', diagnostics);
   if (input.version !== 1) diagnostics.push(issue('/version', 'unsupported-version', 'only site intent version 1 is supported'));
+  if (input.wordpress !== undefined && input.wordpress !== '7.1' && input.wordpress !== '7.2') {
+    diagnostics.push(issue('/wordpress', 'unsupported-wordpress', 'wordpress must be 7.1 or 7.2'));
+  }
   if (!isSafeSlug(input.siteId)) diagnostics.push(issue('/siteId', 'unsafe-id', 'siteId must be a lowercase URL-safe identifier'));
   if (!isSafeSlug(input.homePageId)) diagnostics.push(issue('/homePageId', 'unsafe-id', 'homePageId must name a declared page'));
 
@@ -181,6 +184,7 @@ export function validateSiteIntent(input: unknown, diagnostics: SiteInputDiagnos
   if (diagnostics.length > 0 || !theme || !templates || !parts || !patterns || !pages || !assets || !uses || (input.syncedPatterns !== undefined && !syncedPatterns)) return undefined;
   return {
     version: 1,
+    ...(input.wordpress === '7.1' || input.wordpress === '7.2' ? { wordpress: input.wordpress } : {}),
     siteId: input.siteId as string,
     homePageId: input.homePageId as string,
     theme: theme as SiteIntent['theme'],

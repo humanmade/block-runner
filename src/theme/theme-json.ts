@@ -1,3 +1,5 @@
+import { wordpressTarget, type WordPressTarget } from '../wordpress.js';
+import WORDPRESS_THEME_SCHEMA_7_2 from './vendor/wordpress-theme.schema.7.2.json';
 import Ajv, { type ErrorObject } from 'ajv';
 import WORDPRESS_THEME_SCHEMA_7_1 from './vendor/wordpress-theme.schema.7.1.json';
 import type { BlockRunnerReport, CommandName, ReportItem } from '../types.js';
@@ -5,15 +7,19 @@ import type { BlockRunnerReport, CommandName, ReportItem } from '../types.js';
 export const WORDPRESS_THEME_SCHEMA_VERSION = '7.1' as const;
 export const WORDPRESS_THEME_SCHEMA_URL = `https://schemas.wp.org/wp/${WORDPRESS_THEME_SCHEMA_VERSION}/theme.json`;
 
-let validateThemeSchema: ReturnType<Ajv['compile']> | undefined;
+const validators = new Map<WordPressTarget, ReturnType<Ajv['compile']>>();
 
-function getThemeSchemaValidator(): NonNullable<typeof validateThemeSchema> {
-  validateThemeSchema ??= new Ajv({ allErrors: true, strict: false }).compile(WORDPRESS_THEME_SCHEMA_7_1);
-  return validateThemeSchema;
+function getThemeSchemaValidator(target: WordPressTarget) {
+  const cached = validators.get(target);
+  if (cached) return cached;
+  const schema = target === '7.2' ? WORDPRESS_THEME_SCHEMA_7_2 : WORDPRESS_THEME_SCHEMA_7_1;
+  const validator = new Ajv({ allErrors: true, strict: false }).compile(schema);
+  validators.set(target, validator);
+  return validator;
 }
 
 /** Validate one theme.json against the vendored WordPress schema, returning parsed JSON for reuse. */
-export function validateThemeJson(content: string, file: string, command: CommandName = 'validate'):
+export function validateThemeJson(content: string, file: string, command: CommandName = 'validate', target: WordPressTarget = WORDPRESS_THEME_SCHEMA_VERSION):
   { report: BlockRunnerReport; parsed?: unknown } {
   let parsed: unknown;
   try {
@@ -36,7 +42,7 @@ export function validateThemeJson(content: string, file: string, command: Comman
   }
 
   const items: ReportItem[] = [];
-  const schemaValidator = getThemeSchemaValidator();
+  const schemaValidator = getThemeSchemaValidator(wordpressTarget(target));
   const valid = schemaValidator(parsed);
   if (!valid) {
     for (const error of schemaValidator.errors ?? []) {
@@ -51,11 +57,11 @@ export function validateThemeJson(content: string, file: string, command: Comman
     }
   }
 
-  if (isRecord(parsed) && typeof parsed.$schema === 'string' && parsed.$schema !== WORDPRESS_THEME_SCHEMA_URL) {
+  if (isRecord(parsed) && typeof parsed.$schema === 'string' && parsed.$schema !== `https://schemas.wp.org/wp/${target}/theme.json`) {
     items.push({
       status: 'warning',
       severity: 'info',
-      reason: `$schema points to ${parsed.$schema}; validation uses the pinned WordPress ${WORDPRESS_THEME_SCHEMA_VERSION} schema.`,
+      reason: `$schema points to ${parsed.$schema}; validation uses the pinned WordPress ${target} schema.`,
       source: { path: file, selector: '/$schema' },
       code: 'theme-json-schema-version',
     });

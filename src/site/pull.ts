@@ -1,3 +1,4 @@
+import { matchesWordPress } from '../wordpress.js';
 import { randomUUID } from 'node:crypto';
 import { mkdir, lstat, open, unlink } from 'node:fs/promises';
 import path from 'node:path';
@@ -229,7 +230,8 @@ async function buildPullPlan(bundlePath: string, selections: readonly SitePullSe
   if (snapshot.target.homeUrl !== templateSnapshot.target.homeUrl || snapshot.target.siteUrl !== templateSnapshot.target.siteUrl
     || snapshot.target.blogId !== templateSnapshot.target.blogId || snapshot.theme.slug !== theme || templateSnapshot.theme !== theme
     || snapshot.principal.userId !== principal.userId || !principal.canReadEditContext || !requestedPrincipalMatches
-    || !/^7\.1(?:\.|$)/.test(snapshot.runtime.wordpress) || !/^7\.1(?:\.|$)/.test(templateSnapshot.runtime.wordpress)) {
+    || !matchesWordPress(snapshot.runtime.wordpress, input.source.sourceIntent.wordpress)
+    || snapshot.runtime.wordpress !== templateSnapshot.runtime.wordpress) {
     throw new Error('pull target, active theme, WordPress version, or principal changed or is not authorised for edit-context inspection');
   }
   if (snapshot.siteRecord && (snapshot.siteRecord.version !== 1 || snapshot.siteRecord.siteId !== input.source.sourceIntent.siteId)) throw new Error('pull site record belongs to a different site identity');
@@ -264,7 +266,7 @@ async function buildPullPlan(bundlePath: string, selections: readonly SitePullSe
     afterFiles.set(sourcePath, after);
     selected.push({ ...selection, sourcePath, raw: observed.raw, rawSha256: hashBytes(rawBytes), normalizedSha256: hashBytes(normalized) });
   }
-  const gateDiagnostics = await validateProspectiveTheme(absoluteBundle, manifest, beforeFiles, afterFiles, snapshot, input.source.sourceIntent.siteId, input.source.assets);
+  const gateDiagnostics = await validateProspectiveTheme(absoluteBundle, manifest, beforeFiles, afterFiles, snapshot, input.source.sourceIntent.siteId, input.source.assets, input.source.sourceIntent.wordpress);
   diagnostics.push(...gateDiagnostics);
   const files: PullFile[] = [...beforeFiles].map(([filePath, before]) => {
     const after = afterFiles.get(filePath)!;
@@ -311,6 +313,7 @@ async function validateProspectiveTheme(
   snapshot: SiteSnapshot,
   siteId: string,
   sourceAssets: PreparedSiteSource['assets'],
+  wordpress: PreparedSiteSource['sourceIntent']['wordpress'],
 ): Promise<ReportItem[]> {
   const themeRoot = path.join(bundle, 'theme');
   const files = await discoverThemeMarkupFiles(themeRoot);
@@ -328,7 +331,7 @@ async function validateProspectiveTheme(
   for (const sourcePath of before.keys()) if (!files.some(file => `theme/${file.file}` === sourcePath)) throw new Error(`selected source is not discovered as a theme template or part: ${sourcePath}`);
   const themeJson = await readBundleFile(bundle, 'theme/theme.json').catch(() => undefined);
   if (!themeJson || !inventoryPaths.has('theme/theme.json')) throw new Error('retained theme bundle has no sealed theme.json');
-  const checkedTheme = validateThemeJson(themeJson.toString('utf8'), path.join(themeRoot, 'theme.json'), 'validate');
+  const checkedTheme = validateThemeJson(themeJson.toString('utf8'), path.join(themeRoot, 'theme.json'), 'validate', wordpress);
   const diagnostics: ReportItem[] = [...checkedTheme.report.items];
   for (const file of files) {
     if (file.skipReason) continue;

@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { canonicalize } from '../../src/index.js';
+import { canonicalize, convert } from '../../src/index.js';
 import { createTokenResolver } from '../../src/tokens/resolver.js';
 
 const FIXTURES = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures');
@@ -321,4 +321,44 @@ describe('token resolution', () => {
       spacing: { '40': 'clamp(1.5rem, 5vw, 3rem)' },
     });
   });
+});
+
+it('matches complete merged Wesper values and refuses old REST values even after in-place recollection', async () => {
+  const manifest = {
+    $schema: 'https://humanmade.github.io/wesper/schemas/site-context-v1.schema.json',
+    contextVersion: 1,
+    site: { environment: 'local', isMultisite: false },
+    provenance: {
+      collectedAt: '2026-12-14T00:00:00.000Z', collector: 'wp-cli', collectorVersion: '0.3.0',
+      sourceHash: 'sha256:' + 'a'.repeat(64), partial: true,
+    },
+    theme: {
+      stylesheet: 'example', template: 'example', name: 'Example', version: '1.0', isBlockTheme: true,
+      settingsOrigin: 'merged', tokens: { presets: [{
+        id: 'color:brand', kind: 'color', slug: 'brand', label: 'Brand', value: '#123456',
+        valueSource: 'declared', origin: 'user', references: {
+          cssCustomProperty: '--wp--preset--color--brand', cssValue: 'var(--wp--preset--color--brand)', blockStyle: 'var:preset|color|brand',
+        },
+      }] },
+    },
+    warnings: [] as Record<string, string>[],
+  };
+  const context = writeContext(manifest);
+  const resolver = createTokenResolver({}, { tokenResolver: 'context', context });
+  const { validate } = await import('wesper');
+  const checked = validate(manifest);
+  expect(checked.ok, JSON.stringify(checked.errors)).toBe(true);
+  expect((await resolver.resolve()).colors).toEqual({ brand: '#123456' });
+  const render = () => convert('<p style="color:#123456">Brand</p>', { context, tokenResolver: 'context' });
+  expect((await render()).output).toContain('has-brand-color');
+  manifest.warnings.push({ code: 'theme.test', surface: 'theme.tokens', coverage: 'partial', severity: 'info', message: 'Partial' });
+  writeFileSync(context, JSON.stringify(manifest));
+  expect((await resolver.resolve()).colors).toEqual({});
+  expect((await render()).output).not.toContain('has-brand-color');
+  manifest.warnings = [];
+  manifest.provenance.collector = 'rest';
+  manifest.provenance.collectorVersion = '0.2.3';
+  manifest.theme.settingsOrigin = 'theme';
+  writeFileSync(context, JSON.stringify(manifest));
+  expect((await resolver.resolve()).colors).toEqual({});
 });

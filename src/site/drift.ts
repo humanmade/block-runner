@@ -1,3 +1,4 @@
+import { matchesWordPress } from '../wordpress.js';
 import path from 'node:path';
 import { compareThemeMarkup } from '../proof/theme.js';
 import { hashCanonicalJson } from '../proof/receipt.js';
@@ -114,8 +115,8 @@ export async function inspectSiteDrift(bundlePath: string, options: SiteDriftOpt
   if (snapshot.siteRecord && (snapshot.siteRecord.version !== 1 || snapshot.siteRecord.siteId !== source.sourceIntent.siteId)) {
     add({ kind: 'inspection', status: 'blocked', code: 'invalid-site-record', message: 'The observed ownership record does not match the explicit bundle site identity.' });
   }
-  if (snapshot.runtime.wordpress.split('.').slice(0, 2).join('.') !== '7.1') {
-    add({ kind: 'inspection', status: 'blocked', code: 'unsupported-wordpress', message: 'WordPress 7.1 is required for this drift observation.' });
+  if (!matchesWordPress(snapshot.runtime.wordpress, source.sourceIntent.wordpress)) {
+    add({ kind: 'inspection', status: 'blocked', code: 'unsupported-wordpress', message: `WordPress ${source.sourceIntent.wordpress ?? '7.1 or 7.2'} is required for this drift observation.` });
   }
   const requiredReadCapabilities = ['edit_pages', 'edit_posts', 'edit_others_pages', 'edit_others_posts'];
   if (Object.keys(snapshot.siteRecord?.options ?? {}).length > 0) requiredReadCapabilities.push('manage_options');

@@ -24,7 +24,7 @@ describe('gate', () => {
     for (const strict of [false, true]) {
       const report = await validate(markup, { strict, sourcePath: 'template.html' });
       expect(report.ok).toBe(!strict);
-      expect(report.summary).toEqual({ blocks: 2, valid: 2, invalid: 0, warnings: 1 });
+      expect(report.summary).toEqual({ blocks: 2, valid: 2, unchecked: 1, invalid: 0, warnings: 1 });
       expect(report.items).toEqual([expect.objectContaining({ code: 'unregistered-block', block: 'acme/nope', severity: 'warning', source: expect.objectContaining({ path: 'template.html', htmlLine: 2 }) })]);
       const fixed = await canonicalize(markup, { strict });
       expect(fixed.ok).toBe(!strict);

@@ -1,3 +1,4 @@
+import { editorVariant } from './editor-variants.js';
 import { loadConfig } from '../config/load.js';
 import { JSDOM } from 'jsdom';
 import { withMutedWordPressConsole } from '../headless/env.js';
@@ -5,7 +6,7 @@ import { getWp } from '../headless/wp.js';
 import { repairTokens } from '../tokens/apply.js';
 import { buildTokenInverseMap } from '../tokens/repair.js';
 import { BlockRunnerReport, CanonicalizeOptions, WpBlock, WpModules } from '../types.js';
-import { validate } from './validate.js';
+import { flattenBlocks, validate } from './validate.js';
 import { generatedMarkupItems } from './provenance.js';
 import { patternReferenceErrors } from './patterns.js';
 
@@ -68,7 +69,8 @@ export async function canonicalize(markup: string, options: CanonicalizeOptions 
   const parsed = withMutedWordPressConsole(() => wp.parse(markup, { __unstableSkipMigrationLogs: true }));
   // Gutenberg can call these valid, then drop all their children during serialization.
   // Refuse the whole repair before token changes or rebuilding can lose the original input.
-  if (patternReferenceErrors(parsed).length > 0) {
+  if (patternReferenceErrors(parsed).length > 0 ||
+      withMutedWordPressConsole(() => flattenBlocks(parsed).some(block => editorVariant(block, wp)))) {
     return { ...await validate(markup, options), command: 'fix', output: markup };
   }
   let repairs: BlockRunnerReport['items'] = [];

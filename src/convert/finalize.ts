@@ -62,9 +62,7 @@ export async function finalizeBlocks(
     ok,
     command: context.command,
     summary: {
-      blocks: gate.summary.blocks,
-      valid: gate.summary.valid,
-      invalid: gate.summary.invalid,
+      ...gate.summary,
       warnings: warnings.length + gate.summary.warnings,
     },
     items: [...warnings, ...generatedMarkupItems(gate.items, inputPath)],

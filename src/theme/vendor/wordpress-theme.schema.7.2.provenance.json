@@ -1,0 +1,7 @@
+{
+  "targetWordPress": "7.2",
+  "schemaUrl": "https://schemas.wp.org/wp/7.2/theme.json",
+  "upstream": "https://schemas.wp.org/wp/7.2/theme.json",
+  "retrieved": "2026-12-14",
+  "sha256": "c0627ed0048aca1fa9dcc802212acbf5103474d80ec825cf0336d76f8b473358"
+}

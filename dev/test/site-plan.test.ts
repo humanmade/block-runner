@@ -252,3 +252,16 @@ describe('native page-slot pagination boundary',()=>{
     observed.routing.routes[0]!.kind='reserved';observed.routing.routes[0]!.reason='native page pagination endpoint';expect(reconcileSitePlan(input,theme(input),compiled,observed).conflicts.map(item=>item.code)).toContain('route-conflict');
   });
 });
+
+it.each([
+  ['7.2', '7.2', false], ['7.2', '7.2.1', false], ['7.2', '7.1.5', true],
+  ['7.1', '7.2', true], [undefined, '7.2', false], [undefined, '7.2-RC1', true],
+  [undefined, '7.2.bad', true], [undefined, '7.3', true],
+] as const)('enforces declared target %s against observed WordPress %s', (target, version, blocked) => {
+  const input = source();
+  input.sourceIntent.wordpress = target;
+  const observed = snapshot();
+  observed.runtime.wordpress = version;
+  const plan = reconcileSitePlan(input, theme(input), pages(), observed);
+  expect(plan.conflicts.some(issue => issue.code === 'runtime-mismatch')).toBe(blocked);
+});
