@@ -81,10 +81,13 @@ const coverRule: Rule = {
     }
 
     const tagName = node.tagName.toLowerCase();
+    // Cover has no native accessible name. Keep the named landmark on a
+    // Group and let its child Cover own the image and the overlay.
+    const ariaLabel = groupLabel(node, context);
     const attrs: Record<string, unknown> = {
       url: background.url,
       dimRatio: 0,
-      tagName: tagName === 'div' ? undefined : tagName,
+      tagName: ariaLabel || tagName === 'div' ? undefined : tagName,
       align: 'full',
     };
     removeUndefined(attrs);
@@ -97,6 +100,11 @@ const coverRule: Rule = {
     // apply it twice.
     if (background.from === 'declaration' && background.node) {
       recordConsumedBackground(block, background.node, background.url);
+    }
+    if (ariaLabel) {
+      const group = context.wp.createBlock('core/group', { ariaLabel, tagName, align: 'full' }, [block]);
+      group.__blockRunnerSource = context.sourceFor(node);
+      return group;
     }
     return block;
   },
@@ -697,6 +705,10 @@ const embedRule: Rule = {
     const embed = detectEmbed(node.getAttribute('src') ?? '');
     if (!embed) {
       return null;
+    }
+    if (node.hasAttribute('title') || node.matches('[aria-label],[aria-labelledby]')) {
+      context.warn('Named iframe preserved as Custom HTML fallback because Embed cannot save its accessible name', node, 'core/html', 'embed');
+      return createHtmlFallback(context.wp, node.outerHTML);
     }
     const block = context.wp.createBlock('core/embed', {
       url: embed.url,

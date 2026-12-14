@@ -97,3 +97,20 @@ it('keeps section names and informative images with object-fit utility classes',
   expect(result.output).not.toContain('wp:cover');
   expect(result.items.some(item => item.code === 'content-loss')).toBe(false);
 });
+
+it('keeps a named landmark around a native Cover', async () => {
+  const report = await convert('<section aria-label="Intro" style="background-image:url(a.jpg)"><h2>Read me</h2></section>');
+  expect(report.output).toMatch(/<section [^>]*aria-label="Intro"[^>]*>[\s\S]*wp:cover/);
+  expect(report.output?.match(/<section/g)).toHaveLength(1);
+  expect(report.summary.invalid).toBe(0);
+  expect(report.items.some(item => item.code === 'content-loss')).toBe(false);
+});
+
+it('preserves a titled player and the distinct figure caption with a located fallback', async () => {
+  const report = await convert('<figure>\n<iframe title="Walkthrough" src="https://www.youtube.com/embed/dQw4w9WgXcQ"></iframe><figcaption>12 minutes</figcaption></figure>', { strict: true });
+  expect(report.output).toContain('title="Walkthrough"');
+  expect(report.output).toContain('12 minutes');
+  expect(report.ok).toBe(false);
+  expect(report.items.some(item => item.reason.includes('Named iframe') && item.source?.htmlLine === 2)).toBe(true);
+  expect(report.items.some(item => item.code === 'content-loss')).toBe(false);
+});
