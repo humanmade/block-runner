@@ -375,6 +375,17 @@ function applyDeclaration(declaration: Declaration, input: ApplyStylesInput): St
       break;
   }
 
+  if (property === 'text-shadow' && input.capabilities.supports(input.block.name, { feature: 'typography', key: 'textShadow' })) {
+    return applyStyleTarget(declaration, { kind: 'style', path: ['typography', 'textShadow'],
+      supports: { feature: 'typography', key: 'textShadow' } }, input);
+  }
+  if (property === 'box-shadow' && input.capabilities.supports(input.block.name, { feature: 'shadow' })) {
+    return applyStyleTarget(declaration, { kind: 'style', path: ['shadow'], supports: { feature: 'shadow' } }, input);
+  }
+  if (property === 'min-height' && input.capabilities.supports(input.block.name, { feature: 'dimensions', key: 'minHeight' })) {
+    return applyStyleTarget(declaration, { kind: 'style', path: ['dimensions', 'minHeight'],
+      supports: { feature: 'dimensions', key: 'minHeight' } }, input);
+  }
   const target = lookupDeclaration(property);
   if (!target) {
     return {

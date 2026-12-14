@@ -1,3 +1,4 @@
+import definitions72 from '../headless/vendor/wordpress-core-blocks.7.2.json';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { BlockRunnerConfig, CommonOptions, WpModules } from '../types.js';
@@ -38,7 +39,7 @@ export function createCapabilitySource(
   config: BlockRunnerConfig,
   options: CommonOptions,
 ): CapabilitySource {
-  const pin = createPinSource(wp);
+  const pin = createPinSource(wp, config.wordpress);
   const manifestPath = options.context ?? config.tokens?.context;
   if (!manifestPath) {
     return pin;
@@ -86,16 +87,18 @@ export function createCapabilitySource(
   };
 }
 
-function createPinSource(wp: WpModules): CapabilitySource {
+function createPinSource(wp: WpModules, wordpress: BlockRunnerConfig['wordpress']): CapabilitySource {
+  const registry = wordpress === '7.2' ? definitions72 as Record<string, RegisteredBlockType> : undefined;
   return {
     kind: 'pin',
     supports(blockName, query) {
       const blockType = wp.getBlockType(blockName) as RegisteredBlockType | undefined;
-      return querySupports(blockType?.supports, query);
+      return Boolean(blockType) && querySupports(registry ? registry[blockName]?.supports : blockType?.supports, query);
     },
     declaresAttribute(blockName, attribute) {
       const blockType = wp.getBlockType(blockName) as RegisteredBlockType | undefined;
-      return Boolean(blockType?.attributes && attribute in blockType.attributes);
+      const attrs = registry?.[blockName]?.attributes;
+      return Boolean(blockType?.attributes && attribute in blockType.attributes && (!registry || (attrs && attribute in attrs)));
     },
   };
 }
@@ -146,6 +149,9 @@ export function querySupports(supports: Supports, query: SupportsQuery): boolean
 
     case 'border':
       return featureEnabled(supports, 'border', query.key);
+
+    case 'shadow':
+      return supports.shadow === true;
 
     case 'dimensions':
       return featureEnabled(supports, 'dimensions', query.key);

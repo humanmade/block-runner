@@ -1,0 +1,8 @@
+{
+  "wordpressVersion": "7.2",
+  "source": "https://github.com/WordPress/WordPress/tree/7.2",
+  "retrievedOn": "2026-12-14",
+  "sha256": "de52e6aaac2f6bcabb16352882b15dbd49e726fc1051e542aef66869e3656c9f",
+  "capture": "WP_Block_Type_Registry::get_instance()->get_all_registered(), core namespace only, supports and attributes, Gutenberg plugin disabled",
+  "purpose": "Offline target capabilities. The shared JS save implementation must still validate each block."
+}

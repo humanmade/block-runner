@@ -23,6 +23,7 @@ export type SupportsQuery =
   | { feature: 'spacing'; key: 'padding' | 'margin'; side: BoxSide }
   | { feature: 'color'; key: 'text' | 'background' }
   | { feature: 'gradient' }
+  | { feature: 'shadow' }
   | { feature: 'typography'; key: string }
   | { feature: 'border'; key: string }
   | { feature: 'dimensions'; key: string };
