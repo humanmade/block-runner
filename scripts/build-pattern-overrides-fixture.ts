@@ -223,7 +223,7 @@ export async function buildNativeStyleAdapterProofFixture(outputDir: string): Pr
     },
     // The runner prepares the source URL as a real local upload and replaces
     // this placeholder with WordPress's observed URL before browser proof.
-    frontend: { url: 'http://localhost:8888/', subtreeSelector: '.wp-block-post-content', expectedLinks: [], expectedMedia: [] },
+    frontend: { url: 'http://localhost:8888/', subtreeSelector: '.wp-block-post-content', expectedLinks: ['http://localhost:8888/download', 'http://localhost:8888/docs/authoring'], expectedMedia: [] },
   };
   const identity = { blockName: plan.target.name, pluginSlug: nativeStyleAdapterPluginSlug, pluginZip: path.basename(pluginZip), sha256: artifact.sha256 };
   const manifestPath = path.join(root, 'native-style-adapter.hashes.json');

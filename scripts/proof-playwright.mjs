@@ -1103,8 +1103,23 @@ async function proveNativeStyleAdapterMatrix(page, surface, fixture, rootClientI
 
 async function setResponsiveSurfaceViewport(page, surface, sample) {
   await page.setViewportSize(sample.viewport);
-  let observed = await surface.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight }));
-  if (!sample.surfaceViewport) return observed;
+  const measure = () => surface.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight }));
+  if (!sample.surfaceViewport) return measure();
+  // The editor animates its sidebar across breakpoints. Adjusting the outer
+  // viewport against a moving iframe compounds the error at each correction.
+  async function settledSize() {
+    let last = await measure();
+    let stable = 0;
+    for (let poll = 0; poll < 40; poll += 1) {
+      await page.waitForTimeout(50);
+      const next = await measure();
+      stable = next.width === last.width && next.height === last.height ? stable + 1 : 0;
+      if (stable === 3) return next;
+      last = next;
+    }
+    throw new Error(`Responsive sample ${JSON.stringify(sample.label)} did not settle at ${JSON.stringify(last)}.`);
+  }
+  let observed = await settledSize();
   for (let attempt = 0; attempt < 3 && (observed.width !== sample.surfaceViewport.width
     || (sample.surfaceViewport.height !== undefined && observed.height !== sample.surfaceViewport.height)); attempt += 1) {
     const current = page.viewportSize();
@@ -1113,7 +1128,7 @@ async function setResponsiveSurfaceViewport(page, surface, sample) {
       width: Math.max(1, current.width + sample.surfaceViewport.width - observed.width),
       height: Math.max(1, current.height + (sample.surfaceViewport.height === undefined ? 0 : sample.surfaceViewport.height - observed.height)),
     });
-    observed = await surface.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight }));
+    observed = await settledSize();
   }
   if (observed.width !== sample.surfaceViewport.width
     || (sample.surfaceViewport.height !== undefined && observed.height !== sample.surfaceViewport.height)) {

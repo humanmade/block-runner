@@ -272,10 +272,12 @@ describe('real WordPress generated-pattern full-profile receipt', () => {
     });
     const editor = result.receipt.gates.find((gate) => gate.gate === 'editor_reopen');
     const frontend = result.receipt.gates.find((gate) => gate.gate === 'frontend_assets');
+    const links = result.receipt.gates.find((gate) => gate.gate === 'frontend_links');
+    expect(links?.status, links?.reason).toBe('pass');
     const editorMatrix = (editor?.details as { nativeStyleAdapterMatrix?: NativeStyleAdapterMatrixEvidence } | undefined)?.nativeStyleAdapterMatrix;
     const frontendMatrix = (frontend?.details as { nativeStyleAdapterMatrix?: NativeStyleAdapterMatrixEvidence } | undefined)?.nativeStyleAdapterMatrix;
-    expect(editor?.status, editor?.reason).toBe('pass');
-    expect(frontend?.status, frontend?.reason).toBe('pass');
+    expect(editor?.status, JSON.stringify({ reason: editor?.reason, editorMatrix })).toBe('pass');
+    expect(frontend?.status, JSON.stringify({ reason: frontend?.reason, frontendMatrix })).toBe('pass');
     for (const matrix of [editorMatrix, frontendMatrix]) {
       expect(matrix).toMatchObject({
         scope: expect.stringMatching(/editor-canvas|frontend/),
