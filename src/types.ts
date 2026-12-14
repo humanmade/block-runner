@@ -39,6 +39,8 @@ export interface ReportItem {
 }
 
 export interface ReportSummary {
+  /** Subset of valid entries whose save output cannot be checked locally. */
+  unchecked?: number;
   blocks: number;
   valid: number;
   invalid: number;

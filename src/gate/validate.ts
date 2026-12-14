@@ -1,3 +1,4 @@
+import { editorVariant } from './editor-variants.js';
 import { formatWithOptions } from 'node:util';
 import { loadConfig } from '../config/load.js';
 import { readManifest } from '../styles/capabilities.js';
@@ -44,6 +45,7 @@ export async function validate(markup: string, options: ValidateOptions = {}): P
       const name = String(block.attributes.originalName ?? 'unknown');
       const onTarget = targetNames.has(name);
       summary.valid += 1;
+      summary.unchecked = (summary.unchecked ?? 0) + 1;
       if (!onTarget) summary.warnings += 1;
       items.push({ block: name, code: 'unregistered-block', status: 'warning',
         severity: onTarget ? 'info' : 'warning', source,
@@ -61,6 +63,7 @@ export async function validate(markup: string, options: ValidateOptions = {}): P
     // every fallback is already reported as a first-class warning and counted, which is the
     // signal that matters (md/00 §5). Suppressing the count, not the warning.
     if (block.name === 'core/html') {
+      summary.unchecked = (summary.unchecked ?? 0) + 1;
       summary.valid += 1;
       continue;
     }
@@ -72,7 +75,10 @@ export async function validate(markup: string, options: ValidateOptions = {}): P
       ? [block.isValid === true, block.validationIssues]
       : withMutedWordPressConsole(() => wp.validateBlock(block));
 
-    if (!problem && isValid) {
+    const variant = !problem && !isValid && withMutedWordPressConsole(() => editorVariant(block, wp));
+    if (variant) items.push({ block: block.name, status: 'valid', code: 'editor-variant', source,
+      reason: `Recognized ${variant} save format. Automatic repair preserves this document unchanged.` });
+    if (!problem && (isValid || variant)) {
       summary.valid += 1;
       continue;
     }
