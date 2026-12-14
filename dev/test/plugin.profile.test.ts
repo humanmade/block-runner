@@ -438,3 +438,14 @@ async function writeSourceBlock(root: string, relative: string): Promise<void> {
   await mkdir(source, { recursive: true });
   await writeFile(path.join(source, 'block.json'), JSON.stringify({ name: 'acme/existing' }));
 }
+
+it('does not advertise a lower minimum for a plugin generated from a 7.2 plan', async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'br-target-'));
+  const name = 'example/notice';
+  const plan = await planStandalonePluginOutput(path.join(directory, 'notice'), {
+    name, files: { 'block.json': JSON.stringify({ name, $schema: 'https://schemas.wp.org/wp/7.2/block.json' }) },
+  });
+  for (const relativePath of ['plugin.php', 'readme.txt']) {
+    expect(plan.touchedFiles.find(file => file.relativePath === relativePath)?.content.toString()).toContain('Requires at least: 7.2');
+  }
+});
