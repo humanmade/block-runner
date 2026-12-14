@@ -1,4 +1,5 @@
 import { BlockRunnerConfig, Rule, RuleContext, WpBlock } from '../types.js';
+import { walkNode } from './walk.js';
 import { recordConsumedBackground } from '../styles/provenance.js';
 import {
   classOf,
@@ -6,6 +7,8 @@ import {
   getEffectiveBackgroundUrl,
   isContainerElement,
   isForeignElement,
+  isCommentNode,
+  isWhitespaceText,
 } from './dom.js';
 import { RichTextCheck, cleanRichText, richTextSafe } from './richtext.js';
 import { createHtmlFallback } from './fallback.js';
@@ -112,11 +115,14 @@ const columnsRule: Rule = {
   async emit(node, context) {
     const columns = await Promise.all(
       columnCells(node).map(async (cell) => {
-        const block = context.wp.createBlock('core/column', {}, await context.recurse(cell));
+        // Leaf cells must be walked themselves. Only unwrap structural containers.
+        const wrapper = isContainerElement(cell) && !findBackground(cell, context);
+        const children = wrapper ? await context.recurse(cell) : await walkNode(cell, context);
+        const block = context.wp.createBlock('core/column', {}, children);
         block.__blockRunnerSource = context.sourceFor(cell);
         // Cells are turned into columns directly, bypassing walkNode — so the walker's styling hook
         // never runs on them. Ledger the cell's own CSS here, after the structural decision.
-        context.applyStyles(cell, [block]);
+        if (wrapper) context.applyStyles(cell, [block]);
         return block;
       }),
     );
@@ -130,6 +136,9 @@ const buttonsRule: Rule = {
   id: 'buttons',
   match(node) {
     const anchors = directAnchors(node);
+    if (!anchors.length || [...node.childNodes].some((child) =>
+      !isWhitespaceText(child) && !isCommentNode(child) && !anchors.some((anchor) => anchor === child)
+    )) return { matched: false, reason: 'not exclusively links' };
     const classSignal = hasClassToken(node, ['buttons', 'button', 'cta', 'actions']);
     return anchors.length > 1 || (classSignal && anchors.length > 0)
       ? true
@@ -157,6 +166,7 @@ const buttonRule: Rule = {
       return { matched: false, reason: 'not an anchor' };
     }
     return hasClassToken(node, BUTTON_TOKENS) || node.getAttribute('role') === 'button'
+      || (node.parentElement && isContainerElement(node.parentElement) && hasClassToken(node.parentElement, ['cta', 'actions']))
       ? true
       : { matched: false, reason: 'anchor lacks button signal' };
   },
@@ -328,6 +338,11 @@ const listRule: Rule = {
     return /^(ul|ol)$/i.test(node.tagName) ? true : { matched: false, reason: 'not a list' };
   },
   async emit(node, context) {
+    const numbered = node.querySelector('li[value]');
+    if (numbered) {
+      context.warn('explicit item numbering preserved as Custom HTML fallback', numbered, 'core/html', 'list');
+      return createHtmlFallback(context.wp, node.outerHTML);
+    }
     const check = richTextSafe(node, { structural: LIST_STRUCTURAL });
     if (!check.safe) {
       return customHtmlFallback(node, context, check);
@@ -631,7 +646,8 @@ function findBackground(node: Element, context?: RuleContext): FoundBackground |
 
   for (const child of [...node.children]) {
     const childUrl = getEffectiveBackgroundUrl(child, context?.cssClassRules);
-    if (childUrl) {
+    // Lift empty decorative layers only. A content-bearing child owns its background.
+    if (childUrl && isContainerElement(child) && !child.children.length && !contextText(child)) {
       return { url: childUrl, node: child, from: 'declaration' };
     }
     if (child.tagName.toLowerCase() === 'img' && likelyDecorativeImage(child)) {
@@ -655,7 +671,7 @@ function likelyDecorativeImage(element: Element): boolean {
 
 function columnCells(node: Element): Element[] {
   const children = [...node.children].filter((child) => child.tagName.toLowerCase() !== 'style');
-  if (children.length < 2) {
+  if (children.length < 2 || [...node.childNodes].some((child) => child.nodeType === 3 && contextText(child))) {
     return [];
   }
 
@@ -709,7 +725,15 @@ async function emitListBlock(node: Element, context: RuleContext): Promise<WpBlo
         return item;
       }),
   );
-  const block = context.wp.createBlock('core/list', { ordered }, items);
+  const attrs: Record<string, unknown> = { ordered };
+  if (ordered) {
+    if (node.hasAttribute('start')) attrs.start = (node as HTMLOListElement).start;
+    if (node.hasAttribute('reversed')) attrs.reversed = true;
+    const type = node.getAttribute('type');
+    const styles = new Map([['a', 'lower-alpha'], ['A', 'upper-alpha'], ['i', 'lower-roman'], ['I', 'upper-roman']]);
+    if (type && styles.has(type)) attrs.type = styles.get(type);
+  }
+  const block = context.wp.createBlock('core/list', attrs, items);
   block.__blockRunnerSource = context.sourceFor(node);
   return block;
 }
