@@ -76,8 +76,8 @@ export type PluginRegistrationStrategy = 'direct' | 'metadata-collection';
 export type PluginPlanMode = 'existing' | 'standalone';
 export type PluginFileOperation = 'create' | 'modify';
 /** Versioned, complete npm lock snapshot owned by the standalone plugin template. */
-export const STANDALONE_LOCK_TEMPLATE_VERSION = 'wordpress-scripts-37.2.0-lock-v1' as const;
-export const STANDALONE_LOCK_TEMPLATE_PACKAGE_COUNT = 1292 as const;
+export const STANDALONE_LOCK_TEMPLATE_VERSION = 'wordpress-scripts-37.2.0-lock-v2' as const;
+export const STANDALONE_LOCK_TEMPLATE_PACKAGE_COUNT = 1285 as const;
 
 // Upstream build tools still select vulnerable versions; constrain only affected ranges.
 const STANDALONE_DEPENDENCY_OVERRIDES = {
@@ -87,6 +87,8 @@ const STANDALONE_DEPENDENCY_OVERRIDES = {
   'postcss-selector-parser@<7.1.6': '7.2.1',
   'serialize-javascript@<7.1.3': '7.1.4',
   'smol-toml@<1.9.0': '1.9.1',
+  'glob@<=14.0.5': '14.0.6',
+  'css-what@>=2 <8.1.0': '8.1.0',
 } as const;
 
 export type PluginFileContent = string | Buffer;
