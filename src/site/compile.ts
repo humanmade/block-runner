@@ -516,7 +516,7 @@ function documentInputs(intent: SiteIntent): Array<{
 
 async function themeChecks(intent: SiteIntent, documents: CompiledDocument[], syncedPatterns: CompiledSyncedPattern[] = []): Promise<ReportItem[]> {
   const themeJson = JSON.stringify(intent.theme.themeJson, null, 2);
-  const checked = validateThemeJson(themeJson, 'theme.json', 'assemble');
+  const checked = validateThemeJson(themeJson, 'theme.json', 'assemble', intent.wordpress);
   const diagnostics = [...checked.report.items];
   const files: ThemeMarkupFile[] = [...documents.map((document) => ({
     path: themeFilePath(document),

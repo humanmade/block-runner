@@ -1,3 +1,4 @@
+import { matchesWordPress } from '../wordpress.js';
 import { compileThemeDocuments, compileSitePageDocuments } from './compile.js';
 import { readSiteSnapshot, type SiteWpCliOptions, type SiteReadTransport } from './wpcli.js';
 import { lstat } from 'node:fs/promises';
@@ -31,7 +32,7 @@ export function reconcileSitePlan(source: PreparedSiteSource, theme: ThemeArtifa
     });
   };
   const intent = source.sourceIntent;
-  if (!/^7\.1(?:\.|$)/.test(snapshot.runtime.wordpress)) issue('/target/runtime', 'runtime-mismatch', 'WordPress 7.1 is required');
+  if (!matchesWordPress(snapshot.runtime.wordpress, intent.wordpress)) issue('/target/runtime', 'runtime-mismatch', `WordPress ${intent.wordpress ?? '7.1 or 7.2'} is required`);
   if (snapshot.theme.slug !== intent.theme.slug) issue('/target/theme', 'theme-mismatch', 'activate the explicitly deployed intended theme before planning');
   if (hashCanonicalJson([...snapshot.theme.inventory].sort((a, b) => a.path.localeCompare(b.path))) !== hashCanonicalJson([...theme.inventory].sort((a, b) => a.path.localeCompare(b.path)))) issue('/target/theme/inventory', 'theme-bytes-mismatch', 'installed theme files differ from the independently compiled theme artifact');
   const capabilities = ['edit_pages', 'edit_others_pages', 'manage_options', 'edit_theme_options'];

@@ -68,7 +68,7 @@ export async function readSiteSnapshot(options: SiteWpCliOptions, siteId: string
   try {
     snapshot = JSON.parse(output) as SiteSnapshot;
   } catch {
-    throw new Error('WP-CLI returned an invalid snapshot');
+    throw new Error('WP-CLI returned an invalid snapshot. Expected only JSON on stdout. Route PHP diagnostics to stderr or select WP-CLI 3.0+ with --wp-binary on PHP 8.5.');
   }
   validateSnapshot(snapshot);
   return snapshot;
@@ -88,7 +88,7 @@ export async function readSiteTemplateSnapshot(options: SiteWpCliOptions, expect
   try {
     snapshot = JSON.parse(output) as SiteTemplateSnapshot;
   } catch {
-    throw new Error('WP-CLI returned an invalid template snapshot');
+    throw new Error('WP-CLI returned an invalid template snapshot. Expected only JSON on stdout. Route PHP diagnostics to stderr or select WP-CLI 3.0+ with --wp-binary on PHP 8.5.');
   }
   if (!snapshot || !snapshot.target || !Number.isInteger(snapshot.target.blogId) || snapshot.target.blogId < 1 || snapshot.theme !== expectedTheme || !snapshot.principal || !Number.isInteger(snapshot.principal.userId) || snapshot.principal.userId < 1 || typeof snapshot.principal.userLogin !== 'string' || !snapshot.principal.userLogin || !snapshot.runtime || !Array.isArray(snapshot.entities)) throw new Error('WP-CLI returned an incomplete template snapshot');
   if (!snapshot.principal.canReadEditContext) throw new Error('selected WordPress principal lacks edit_posts for edit-context template inspection');
