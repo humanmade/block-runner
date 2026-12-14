@@ -11,6 +11,12 @@ const shape = (nodes) => nodes.map((node) => [node.name, shape(node.innerBlocks 
 const count = (nodes) => nodes.reduce((sum, node) => sum + 1 + count(node.innerBlocks ?? []), 0);
 const gates = ['client_registry', 'editor_inserter', 'editor_field_editing', 'editor_save', 'editor_reopen', 'frontend_status', 'frontend_semantics', 'frontend_media', 'frontend_assets', 'frontend_runtime_errors', 'pattern_overrides'];
 
+export const compatibilityLanes = [
+  { name: 'wordpress-7.1.5', core: '7.1.5', port: 8891 },
+  { name: 'wordpress-7.2', core: '7.2', port: 8892 },
+  { name: 'wordpress-7.2-gutenberg-24.6.0', core: '7.2', gutenberg: '24.6.0', port: 8893 },
+];
+
 /** Development-only observations: never invokes the release receipt runner. */
 export async function proveGutenbergCompatibility({ root, outputDir, built, expectedTree, imageBase64 }) {
   const identity = {
@@ -18,13 +24,8 @@ export async function proveGutenbergCompatibility({ root, outputDir, built, expe
     template: hash(await readFile(path.join(built.pluginDirectory, 'src', 'blocks', built.fixture.blockName.split('/')[1], 'edit.js'))),
   };
   const receipt = { kind: 'development-compatibility', identity, lanes: [], status: 'failed' };
-  const lanes = [
-    { name: 'wordpress-7.1.5', core: '7.1.5', port: 8891 },
-    { name: 'wordpress-7.2', core: '7.2', port: 8892 },
-    { name: 'wordpress-7.2-gutenberg-24.6.0', core: '7.2', gutenberg: '24.6.0', port: 8893 },
-  ];
   try {
-    for (const lane of lanes) {
+    for (const lane of compatibilityLanes) {
       const directory = path.join(outputDir, lane.name);
       await mkdir(directory, { recursive: true });
       const config = path.join(directory, '.wp-env.json');
@@ -56,7 +57,7 @@ export async function proveGutenbergCompatibility({ root, outputDir, built, expe
         const status = JSON.parse(await env(['status', '--json']));
         assert.ok(['uninitialized', 'stopped'].includes(status.status), 'Compatibility environment is already running; refusing to claim ownership.');
         owned = true;
-        await env(['start'], 360_000);
+        await env(['start'], 720_000);
         await wp(['plugin', 'install', '/var/www/html/wp-content/compat-stage/fixture.zip', '--activate']);
         if (lane.gutenberg) await wp(['plugin', 'install', 'gutenberg', `--version=${lane.gutenberg}`, '--activate']);
         observed.runtime = JSON.parse(await wp(['eval', `echo wp_json_encode(array('wordpress'=>get_bloginfo('version'),'php'=>PHP_VERSION,'theme'=>array('name'=>wp_get_theme()->get('Name'),'version'=>wp_get_theme()->get('Version')),'gutenberg'=>defined('GUTENBERG_VERSION')?GUTENBERG_VERSION:null));`]));

@@ -1,0 +1,67 @@
+name: WordPress compatibility watch
+on:
+  schedule:
+    - cron: '23 3 * * 2'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24.24.0
+      - run: node scripts/check-wordpress-upstream.mjs
+
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        scope: [root, project, standalone]
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24.24.0
+      - name: Audit the committed graph
+        env:
+          SCOPE: ${{ matrix.scope }}
+        run: |
+          set -eu
+          case "$SCOPE" in
+            project) cd dev/acceptance/project-owned-blocks ;;
+            standalone)
+              cp src/plugin/standalone-package-lock.37.2.0.json "$RUNNER_TEMP/package-lock.json"
+              cd "$RUNNER_TEMP"
+              node -e "require('fs').writeFileSync('package.json', JSON.stringify(require('./package-lock.json').packages['']))"
+              ;;
+          esac
+          npm audit --package-lock-only
+
+  saved-content:
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24.24.0
+          cache: npm
+      - run: npm install -g npm@12.2.3
+      - run: npm ci --engine-strict
+      - run: npx --no-install vitest run dev/test/convert-preservation.test.ts dev/test/editor-variants.test.ts dev/test/wordpress-target.test.ts
+      - run: npx --no-install playwright install --with-deps chromium
+      - run: npx --no-install vitest run --config vitest.gutenberg-compat.config.ts
