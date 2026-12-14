@@ -1780,13 +1780,15 @@ async function editPatternButtonThroughNativeControls(page, target, values, patt
   await waitForPatternOverrideValueIfScoped(page, target, 'text', values.text, patternClientId);
   await selectNativeBlock(page, target.clientId);
   const toolbar = await selectedBlockToolbar(page, target.clientId);
-  // Selecting an already-linked native Button opens its link preview. Its
-  // toolbar says Unlink, not Link; do not remove the URL just to edit it.
+  // 7.1 opens the existing link preview on selection. 7.2 has a
+  // Link toggle for both states and waits for a click before mounting it.
   const control = page.locator('.block-editor-link-control:visible');
+  const toggle = toolbar.getByRole('button', { name: 'Link', exact: true });
+  if (!target.attributes.url || (await toggle.isVisible() && !(await control.isVisible()))) {
+    await toggle.click();
+  }
   if (target.attributes.url) {
     await control.getByRole('button', { name: 'Edit link', exact: true }).click();
-  } else {
-    await toolbar.getByRole('button', { name: 'Link', exact: true }).click();
   }
   const url = control.getByPlaceholder('Search or type URL', { exact: true });
   await url.fill(values.url);
