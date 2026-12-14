@@ -1,3 +1,4 @@
+import { matchesWordPress } from '../wordpress.js';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 
@@ -660,8 +661,8 @@ function normalizeTarget(input: unknown, location: string): AuthoringTarget {
   const wordpress = value.wordpress === undefined
     ? AUTHORING_WORDPRESS_VERSION
     : optionalString(value.wordpress, `${location}.wordpress`)!;
-  if (!/^7\.1(?:\.\d+)?$/.test(wordpress)) {
-    throw invalid(`${location}.wordpress`, `must target WordPress ${AUTHORING_WORDPRESS_VERSION}; this 0.9 compiler has no compatibility branch for ${JSON.stringify(wordpress)}`);
+  if (!matchesWordPress(wordpress)) {
+    throw invalid(`${location}.wordpress`, `must target WordPress 7.1 or 7.2, received ${JSON.stringify(wordpress)}`);
   }
   return withOptional({
     name,

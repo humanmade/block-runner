@@ -1,7 +1,8 @@
+import { authoringTarget } from '../wordpress.js';
 import { randomBytes } from 'node:crypto';
 import { lstat, mkdir, readFile, readlink, unlink } from 'node:fs/promises';
 import path from 'node:path';
-import { REGISTERED_BLOCK_TEMPLATE_VERSION, REGISTERED_BLOCK_STYLE_EMITTER_VERSION, WORDPRESS_BLOCK_SCHEMA_VERSION,
+import { REGISTERED_BLOCK_TEMPLATE_VERSION, REGISTERED_BLOCK_STYLE_EMITTER_VERSION,
   type GeneratedRegisteredBlock } from './generate.js';
 import { hashAuthoringPlan, type AuthoringPlan, type AuthoringFileOperation } from './schema.js';
 import { classifyRegisteredBlockRegeneration } from './regeneration.js';
@@ -187,7 +188,7 @@ export function hashAuthoringConfirmation(
   return hashBuffer(Buffer.from(stableJson({
     planHash: hashAuthoringPlan(plan),
     compiler: { template: REGISTERED_BLOCK_TEMPLATE_VERSION, styles: REGISTERED_BLOCK_STYLE_EMITTER_VERSION,
-      wordpressSchema: WORDPRESS_BLOCK_SCHEMA_VERSION },
+      wordpressSchema: authoringTarget(plan.target.wordpress) },
     destination: {
       directory: path.resolve(destination.directory),
       fingerprint: destination.fingerprint,

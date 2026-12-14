@@ -241,3 +241,13 @@ describe('registered-block source compiler', () => {
     });
   });
 });
+
+it('binds a declared 7.2 target to the metadata schema and manifest', () => {
+  const input = plan();
+  input.target.wordpress = '7.2';
+  const generated = compileRegisteredBlock(input);
+  expect(generated.manifest.registry.wordpress).toBe('7.2');
+  const metadata = JSON.parse(sourceFile(generated.files, 'block.json').content);
+  expect(metadata.$schema).toBe('https://schemas.wp.org/wp/7.2/block.json');
+  validateBlockMetadata(metadata);
+});

@@ -10,3 +10,9 @@ export function matchesWordPress(version: string, target?: WordPressTarget): boo
   const match = /^(7\.[12])(?:\.\d+)?$/.exec(version);
   return !!match && (target === undefined || match[1] === target);
 }
+
+export function authoringTarget(version?: string): WordPressTarget {
+  if (version === undefined) return '7.1';
+  if (!matchesWordPress(version)) throw new Error('Unsupported WordPress authoring target');
+  return wordpressTarget(version.split('.').slice(0, 2).join('.'));
+}

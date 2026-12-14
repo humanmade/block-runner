@@ -8,7 +8,7 @@ export const AUTHORING_NATIVE_POLICY_VERSION = '1' as const;
 
 export interface AuthoringRegistryIdentity {
   /** Target WordPress schema/registry contract; package versions below are the observed evidence. */
-  wordpress: '7.1';
+  wordpress: import('../wordpress.js').WordPressTarget;
   blockLibrary: string;
   blocks: string;
   policy: typeof AUTHORING_NATIVE_POLICY_VERSION;
@@ -33,10 +33,10 @@ const NATIVE_EDITING_SURFACES: Readonly<Record<string, readonly string[]>> = Obj
 
 const require = createRequire(import.meta.url);
 
-export function authoringRegistryIdentity(): AuthoringRegistryIdentity {
+export function authoringRegistryIdentity(wordpress: AuthoringRegistryIdentity['wordpress'] = '7.1'): AuthoringRegistryIdentity {
   const blockLibrary = require('@wordpress/block-library/package.json') as { version: string };
   const blocks = require('@wordpress/blocks/package.json') as { version: string };
-  return { wordpress: '7.1', blockLibrary: blockLibrary.version, blocks: blocks.version, policy: AUTHORING_NATIVE_POLICY_VERSION };
+  return { wordpress, blockLibrary: blockLibrary.version, blocks: blocks.version, policy: AUTHORING_NATIVE_POLICY_VERSION };
 }
 
 /** Validate registered native blocks, their explicit nesting restrictions, and their pinned save path. */
