@@ -491,12 +491,16 @@ Supply a full Wesper manifest as a token source for conversion or canonicalisati
 block-runner convert '<p style="color:#0057ff">Hello</p>' --context site.context.json
 ```
 
-The resolver prefers the manifest's `theme.tokens.presets`: collected colour, font-family,
-font-size and spacing values map to the matching WordPress preset category and slug.
-An explicitly empty registry stays empty; it does not fall back to old settings. Manifests
-without this registry retain the legacy `theme.settings` route. Malformed context yields no
-resolved tokens, following the existing resolver contract. This mapping does not attest the
-manifest's source hash or turn partial collection into complete site compatibility evidence.
+The bundled `context` command pins Wesper 0.6.0 (WP-CLI collector 0.3.0, manifest V1).
+Recollect from the destination after changing Global Styles. The resolver checks V1 structure
+and uses complete preset families from merged settings, including user overrides. Only
+colours, font families, font sizes and spacing map to native matches. Other families remain
+available for inspection. REST theme declarations cannot establish effective values, even
+when an older snapshot contains a populated match list.
+
+An empty registry stays empty. Legacy unversioned settings without a registry still use
+`theme.settings`. Malformed context supplies no matches. Replacing a file at the same path
+refreshes the resolver. A match does not verify the source hash or establish site compatibility.
 
 Wesper's `focusContext()` output is a derived view, not a manifest for `--context`. Callers can
 map its selected tokens into `config.tokens.colors`, `fonts`, `fontSizes` and `spacing` for
@@ -505,8 +509,18 @@ snapshot at `author.styles.context.theme.settings`; `--context` does not populat
 or import binding permissions. Use Wesper's validation and compatibility helpers in the calling
 harness when those checks are needed.
 
-The bundled `context` command uses the pinned Wesper 0.5.0 WP-CLI collector. Its manifests
-provide the native preset registry consumed by the resolver above.
+## Content and save checks
+
+Conversion compares the sanitised input with saved markup for ordered text, links, image
+alternatives, labels, iframe titles, posters and list numbering. Review each `content-loss`
+at its source location. This check cannot establish equivalent layout or interaction.
+A Group may store a static copy of an `aria-labelledby` name. Update it if the heading changes.
+A titled video iframe stays in Custom HTML because a native Embed cannot retain its title.
+
+For recognised editor saves of Math and Gutenberg 24.6 Cover that the bundled serializer
+cannot reproduce, `fix` returns the original document intact, including its other blocks.
+Review any outstanding errors in the destination editor. Unregistered block names and raw
+markup may be counted as `unchecked` even when there are no invalid blocks.
 
 ## Styling fidelity
 

@@ -13,7 +13,8 @@ block-runner validate ./my-theme --strict --json
 
 The folder gate discovers templates, parts and static PHP patterns. It preserves
 pattern metadata headers and skips bodies containing PHP rather than executing them.
-It checks a present `theme.json` against the pinned WordPress 7.1 schema and checks
+It checks a present `theme.json` against the pinned 7.1 schema by default. For WordPress 7.2,
+pass `--wordpress 7.2` to both `validate` and `fix`. The folder gate also checks
 local part, pattern and preset references. Block-scoped presets apply to their block
 type. Core-default preset categories can remain explicitly skipped.
 
@@ -87,7 +88,11 @@ static theme PHP files. Keep their native editable structure and declared bindin
 ## Plan and apply to WordPress
 
 Deploy and activate the exact compiled theme independently first. Block Runner
-does not deploy or activate it. Use WordPress 7.1 and an explicit WP-CLI target/user.
+does not deploy or activate it. Use an explicit WP-CLI target and user.
+Set the root `wordpress` field of the site intent to `"7.1"` or `"7.2"` before compiling
+to require that runtime family. Omitting it uses the 7.1 schema and permits either stable
+family. Recompile and replan after a target change. Use WP-CLI 3.0+ on PHP 8.5 and route
+diagnostics to stderr so that snapshots contain only JSON.
 For first installs with pending database bindings, plan from the retained intent:
 
 ```sh
