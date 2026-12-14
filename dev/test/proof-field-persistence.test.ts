@@ -133,3 +133,34 @@ describe('native field persistence scope', () => {
     expect(matchers.samePatternContent({ cta: { linkTarget: '_blank', rel: 'noopener' } }, requested)).toBe(false);
   });
 });
+
+describe('responsive editor measurements', () => {
+  const from = helper.indexOf('async function setResponsiveSurfaceViewport(');
+  const to = helper.indexOf('\nasync function ', from + 1);
+  const resize = runInNewContext(`(${helper.slice(from, to)})`) as (...args: unknown[]) => Promise<{ width: number }>;
+  const sample = { label: 'two-column', viewport: { width: 1280, height: 900 }, surfaceViewport: { width: 1280 } };
+
+  it('waits for the editor sidebar to settle before compensating for its width', async () => {
+    const requested: number[] = [];
+    let width = 0;
+    const sidebar = [0, 21, 79, 150, 280];
+    const page = {
+      setViewportSize: async (size: { width: number }) => { width = size.width; requested.push(width); },
+      viewportSize: () => ({ width, height: 900 }),
+      waitForTimeout: async () => undefined,
+    };
+    const frame = { evaluate: async () => ({ width: width - (sidebar.shift() ?? 280), height: 771 }) };
+    expect((await resize(page, frame, sample)).width).toBe(1280);
+    expect(requested).toEqual([1280, 1560]);
+  });
+
+  it('still rejects a stable canvas that cannot reach the required width', async () => {
+    const page = {
+      setViewportSize: async () => undefined,
+      viewportSize: () => sample.viewport,
+      waitForTimeout: async () => undefined,
+    };
+    const frame = { evaluate: async () => ({ width: 1259, height: 771 }) };
+    await expect(resize(page, frame, sample)).rejects.toThrow(/two-column.*1280.*1259/);
+  });
+});
