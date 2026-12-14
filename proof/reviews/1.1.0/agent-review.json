@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "reviewer": "Codex agent-assisted browser review",
+  "reviewedAt": "2026-12-14T02:45:01.613843+00:00",
+  "inputHash": "sha256:649d3f2c2a813926397b4dacf3e8377b9d1b8a9f9313163bb806c3b55ff4d1d0",
+  "pluginZipHash": "sha256:5546b1c27f0eccb0fa44984d617352121781e0e0f8eac6e45d836dd9dfaf00fd",
+  "status": "pass",
+  "checks": {
+    "editor-keyboard": "Typed an exclamation mark at the end of Canonical heading. Save became active. Tab left the editor canvas for the Block tab. Undo restored the heading and cleared the unsaved change.",
+    "frontend-keyboard": "Tab reached Skip to content. After Return the next Tab focused Canonical action. One further Tab moved to the site title link in the footer.",
+    "focus-visibility": "The Block tab had a blue rectangular focus outline. Canonical action showed a light gap and a contrasting grey ring around the black button.",
+    "content-reading-order": "The page title was H1. The accessibility tree and page showed the static SVG check mark, Canonical heading (H2), paragraph, Canonical image and Canonical action in that order."
+  },
+  "findings": [],
+  "limitations": [
+    "Agent-assisted keyboard and visual review of one fixture in Chromium on macOS. This check excludes screen-reader testing and human owner acceptance.",
+    "The example.test link was inspected without following it."
+  ],
+  "evidence": {
+    "wordpressVersion": "7.1.5",
+    "phpVersion": "8.3.37",
+    "screenshots": [
+      {
+        "path": "manual-editor-focus.png",
+        "sha256": "sha256:22e1f9e1b6698bdc8f120f32c6fb5454f1394b2aa3f5d5ccb5ea1271d5fe3755"
+      },
+      {
+        "path": "manual-frontend-focus.png",
+        "sha256": "sha256:09f8cc832c8c3dc5778a47e1ecabee46a2eab6eafd45f64fc900e8b9ef8473a8"
+      }
+    ]
+  }
+}
