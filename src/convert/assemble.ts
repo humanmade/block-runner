@@ -1,3 +1,4 @@
+import { preservationWarnings } from './preservation.js';
 import { loadConfig } from '../config/load.js';
 import { getWp } from '../headless/wp.js';
 import { effectiveTokens } from '../tokens/apply.js';
@@ -300,9 +301,12 @@ async function runConvert(
     tokens,
   });
 
+  const losses = preservationWarnings(prepared.dom, report.output ?? '', options.sourcePath);
   return {
     ...report,
-    items: [...report.items, ...explainItems],
+    ok: report.ok && !(config.strict && losses.length),
+    summary: { ...report.summary, warnings: report.summary.warnings + losses.length },
+    items: [...report.items, ...losses, ...explainItems],
     ...(sidecar.empty ? {} : { sidecarCss: sidecar.css() }),
   };
 }

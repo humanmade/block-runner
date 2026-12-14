@@ -261,6 +261,8 @@ function printConsole(results: Result[]): void {
   const cov = Math.round((results.reduce((sum, r) => sum + r.coverage, 0) / results.length) * 100);
   const invalid = results.filter((r) => !r.valid).length;
   const fallbacks = results.reduce((sum, r) => sum + r.fallbacks, 0);
+  const native = results.filter((result) => result.valid && result.fallbacks === 0).length;
+  console.log(`fully native and valid: ${native}/${results.length}`);
   console.log(`corpus avg: ${avg}  ·  coverage: ${cov}%  ·  fixtures: ${results.length}  ·  invalid: ${invalid}  ·  fallbacks: ${fallbacks}`);
   for (const [source, avgScore, count] of bySource(results)) {
     const m = producerMeta(source);

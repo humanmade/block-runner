@@ -46,3 +46,17 @@ it.each([
   expect(result.output).toContain('wp:html');
   expect(result.output).toContain(html.replace(' controls>', ' controls="">'));
 });
+
+it('fails strict conversion when a custom rule silently discards repeated text or references', async () => {
+  const report = await convert('<div>สวัสดี สวัสดี\n<a href="/go" aria-label="Go">Go</a><img alt="Picture" src="a"></div>', {
+    sourcePath: 'page.html', strict: true, config: { rules: [{
+      id: 'lossy', match: () => true, emit: (_node: Element, ctx: import('../../src/types.js').RuleContext) => ctx.wp.createBlock('core/paragraph', { content: 'สวัสดี Go' }, []),
+    }] },
+  });
+  expect(report.ok).toBe(false);
+  const losses = report.items.filter(item => item.code === 'content-loss');
+  for (const field of ['text', 'href', 'aria-label', 'alt']) {
+    expect(losses.some(item => item.reason.includes('Authored ' + field))).toBe(true);
+  }
+  expect(losses.every(item => item.source?.path === 'page.html' && item.source.htmlLine)).toBe(true);
+});
