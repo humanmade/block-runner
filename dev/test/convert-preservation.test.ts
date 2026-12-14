@@ -26,3 +26,23 @@ it('locates an item numbering fallback at the affected item', async () => {
   expect(result.output).toContain('value="9"');
   expect(result.items).toContainEqual(expect.objectContaining({ source: expect.objectContaining({ htmlLine: 2 }) }));
 });
+
+it.each(['audio', 'video'])('retains a single %s source and caption', async (tag) => {
+  const result = await convert(`<figure><${tag} controls><source src="clip" type="${tag}/mp4"></${tag}><figcaption>Caption</figcaption></figure>`);
+  expect(result.ok).toBe(true);
+  expect(result.output).toContain('wp:' + tag);
+  expect(result.output).toContain('src="clip"');
+  expect(result.output).toMatch(/<figcaption[^>]*>Caption/);
+});
+
+it.each([
+  '<audio controls><source src="clip" media="(min-width:600px)"></audio>',
+  '<video src="clip">Call for a transcript</video>',
+  '<iframe src="https://www.youtube.com/embed/dQw4w9WgXcQ?start=20"></iframe>',
+  '<figure>Before<img src="a" alt="A">After</figure>',
+])('preserves unsupported content with an explicit fallback %s', async (html) => {
+  const result = await convert(html, { strict: true });
+  expect(result.ok).toBe(false);
+  expect(result.output).toContain('wp:html');
+  expect(result.output).toContain(html.replace(' controls>', ' controls="">'));
+});

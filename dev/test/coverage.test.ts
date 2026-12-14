@@ -140,11 +140,11 @@ if (a &lt; b) {}</code></pre>`;
     expect(report.output).toContain('poster="/p.jpg"');
   });
 
-  it('falls back a video without a direct src to Custom HTML', async () => {
-    const report = await convert('<video controls><source src="/m.mp4"></video>');
+  it('falls back a video with multiple sources to Custom HTML', async () => {
+    const report = await convert('<video controls><source src="/m.mp4"><source src="/m.webm"></video>');
 
     expect(report.output).toContain('wp:html');
-    expect(report.items.some((item) => item.reason.includes('video without a direct src'))).toBe(true);
+    expect(report.items.some((item) => item.reason.includes('video without a single representable source'))).toBe(true);
   });
 
   it('converts an audio with a direct src to core/audio', async () => {
@@ -315,6 +315,7 @@ describe('hardening (review fixes)', () => {
     expect(report.output).toContain('wp:video');
     expect(report.output).toContain('/a.jpg');
     expect(report.output).toContain('/v.mp4');
+    expect(report.output).toContain('Mixed');
     expect(report.output).not.toContain('wp:gallery');
   });
 

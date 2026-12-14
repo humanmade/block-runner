@@ -196,7 +196,7 @@ const imageRule: Rule = {
     const children = [...node.children];
     const images = children.filter((child) => child.tagName.toLowerCase() === 'img');
     const extras = children.filter((child) => !['img', 'figcaption'].includes(child.tagName.toLowerCase()));
-    return images.length === 1 && extras.length === 0
+    return images.length === 1 && extras.length === 0 && simpleFigure(node)
       ? true
       : { matched: false, reason: 'not a lone single-image figure' };
   },
@@ -225,6 +225,11 @@ const imageRule: Rule = {
   },
 };
 
+function simpleFigure(node: Element): boolean {
+  return node.querySelectorAll(':scope > figcaption').length <= 1 &&
+    ![...node.childNodes].some((child) => child.nodeType === 3 && contextText(child));
+}
+
 const CAPTIONABLE_BLOCKS = new Set(['core/image', 'core/video', 'core/audio', 'core/table', 'core/embed']);
 
 // A <figure> that isn't a plain image (imageRule claims those first) — dispatch by delegating
@@ -237,6 +242,10 @@ const figureRule: Rule = {
   },
   async emit(node, context) {
     const figcaption = node.querySelector(':scope > figcaption');
+    if (!simpleFigure(node) || (figcaption && figcaption !== node.lastElementChild)) {
+      context.warn('Nonstandard figure order preserved as Custom HTML fallback', node, 'core/html', 'figure');
+      return createHtmlFallback(context.wp, node.outerHTML);
+    }
     if (figcaption) {
       const check = richTextSafe(figcaption);
       if (!check.safe) {
@@ -250,7 +259,7 @@ const figureRule: Rule = {
     const children = [...node.children];
     const images = children.filter((child) => child.tagName.toLowerCase() === 'img');
     const nonImageContent = children.filter((child) => !['img', 'figcaption'].includes(child.tagName.toLowerCase()));
-    if (images.length > 1 && nonImageContent.length === 0) {
+    if (images.length > 1 && nonImageContent.length === 0 && simpleFigure(node)) {
       const imageBlocks = images.map((img) => {
         const image = context.wp.createBlock('core/image', {
           url: img.getAttribute('src') ?? '',
@@ -270,21 +279,16 @@ const figureRule: Rule = {
     }
     const inner = await context.recurse(node, skip);
 
-    if (inner.length === 1) {
-      const [block] = inner;
-      if (caption && CAPTIONABLE_BLOCKS.has(block.name)) {
-        block.attributes.caption = caption;
-      } else if (caption) {
-        context.warn('figcaption dropped — inner block does not support a caption', figcaption!, block.name, 'figure');
-      }
-      block.__blockRunnerSource ??= context.sourceFor(node);
-      return block;
+    if (inner.length === 1 && !caption) return inner[0];
+    if (caption && inner.length === 1 && CAPTIONABLE_BLOCKS.has(inner[0].name) && !String(inner[0].attributes.caption ?? "")) {
+      inner[0].attributes.caption = caption;
+      return inner[0];
     }
-
-    // Multiple or no children → a group keeps them together (caption, if any, is not
-    // representable on a group, so surface it rather than drop it silently).
     if (caption) {
-      context.warn('figcaption dropped — figure has no single captionable block', figcaption!, 'core/group', 'figure');
+      context.warn('Figure caption preserved as a separate paragraph because the content cannot take a native caption', figcaption!, 'core/paragraph', 'figure');
+      const label = context.wp.createBlock('core/paragraph', { content: caption }, []);
+      label.__blockRunnerSource = context.sourceFor(figcaption!);
+      inner.push(label);
     }
     const group = context.wp.createBlock('core/group', {}, inner);
     group.__blockRunnerSource = context.sourceFor(node);
@@ -459,10 +463,9 @@ const videoRule: Rule = {
     return node.tagName.toLowerCase() === 'video' ? true : { matched: false, reason: 'not a video' };
   },
   async emit(node, context) {
-    const src = directMediaSrc(node);
+    const src = directMediaSrc(node, context);
     if (!src) {
-      // Multi-<source> or blob video — core/video can't represent it; keep it verbatim.
-      context.warn('video without a direct src emitted as Custom HTML fallback', node, 'core/html', 'video');
+      context.warn('video without a single representable source emitted as Custom HTML fallback', node, 'core/html', 'video');
       const html = createHtmlFallback(context.wp, node.outerHTML);
       html.__blockRunnerSource = context.sourceFor(node);
       return html;
@@ -476,8 +479,11 @@ const videoRule: Rule = {
     const attrs: Record<string, unknown> = {
       src,
       poster: node.getAttribute('poster') ?? undefined,
+      preload: node.getAttribute('preload') ?? undefined,
       loop: node.hasAttribute('loop') || undefined,
       autoplay: node.hasAttribute('autoplay') || undefined,
+      controls: node.hasAttribute('controls'),
+      playsInline: node.hasAttribute('playsinline') || undefined,
       muted: node.hasAttribute('muted') || undefined,
       tracks: tracks.length > 0 ? tracks : undefined,
     };
@@ -494,15 +500,16 @@ const audioRule: Rule = {
     return node.tagName.toLowerCase() === 'audio' ? true : { matched: false, reason: 'not an audio' };
   },
   async emit(node, context) {
-    const src = directMediaSrc(node);
+    const src = directMediaSrc(node, context);
     if (!src) {
-      context.warn('audio without a direct src emitted as Custom HTML fallback', node, 'core/html', 'audio');
+      context.warn('audio without a single representable source emitted as Custom HTML fallback', node, 'core/html', 'audio');
       const html = createHtmlFallback(context.wp, node.outerHTML);
       html.__blockRunnerSource = context.sourceFor(node);
       return html;
     }
     const attrs: Record<string, unknown> = {
       src,
+      preload: node.getAttribute('preload') ?? undefined,
       loop: node.hasAttribute('loop') || undefined,
       autoplay: node.hasAttribute('autoplay') || undefined,
     };
@@ -775,9 +782,23 @@ function warnShortcode(node: Element, context: RuleContext, block: string, rule:
   }
 }
 
-function directMediaSrc(node: Element): string | undefined {
-  const src = node.getAttribute('src')?.trim();
-  return src || undefined;
+function directMediaSrc(node: Element, context: RuleContext): string | undefined {
+  const kind = node.localName;
+  const sources = [...node.querySelectorAll(':scope > source')];
+  if (sources.length > 1 || (sources.length && node.hasAttribute('src'))) return;
+  if ([...node.children].some((child) => child.localName !== 'source' &&
+    !(kind === 'video' && child.localName === 'track' && !child.hasAttribute('default')))) return;
+  const source = sources[0] ?? node;
+  if (sources.length && (source.hasAttribute('media') ||
+    (source.hasAttribute('type') && !source.getAttribute('type')?.startsWith(kind + '/')))) return;
+  const src = source.getAttribute('src')?.trim();
+  if (!src || /^blob:/i.test(src)) return;
+  const text = contextText(node);
+  if (text) {
+    if (text !== `Your browser does not support the ${kind} element.`) return;
+    context.warn('Native media omits the browser compatibility message', node, 'core/' + kind, kind);
+  }
+  return src;
 }
 
 function tableSectionRows(table: Element, section: 'thead' | 'tfoot'): Element[] {
@@ -833,6 +854,8 @@ function detectEmbed(src: string): { provider: string; url: string } | undefined
     return undefined;
   }
   const host = url.hostname.toLowerCase();
+  if (url.hash || url.username || url.password || url.port ||
+    (url.search && !(url.pathname === '/watch' && /^\?v=[\w-]{11}$/.test(url.search)))) return;
 
   if (host === 'www.youtube.com' || host === 'youtube.com') {
     const embed = url.pathname.match(/^\/embed\/([\w-]{11})$/);
