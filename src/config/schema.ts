@@ -1,3 +1,4 @@
+import { wordpressTarget } from '../wordpress.js';
 import { BlockRunnerConfig, CommonOptions, ResolverKind, StylingRung } from '../types.js';
 
 export const DEFAULT_CONFIG: Required<Pick<BlockRunnerConfig, 'strict'>> & BlockRunnerConfig = {
@@ -29,6 +30,7 @@ export function mergeConfig(config: BlockRunnerConfig = {}, options: CommonOptio
   const resolver = isResolverKind(mediaResolver) ? mediaResolver : 'noop';
 
   return {
+    wordpress: wordpressTarget(options.wordpress ?? config.wordpress),
     strict: options.strict ?? config.strict ?? DEFAULT_CONFIG.strict,
     styling: normalizeStyling(options.styling ?? config.styling),
     media: {

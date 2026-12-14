@@ -174,7 +174,7 @@ addTokenOptions(
     let report: BlockRunnerReport;
     if (directThemeJson) {
       const input = inputs[0]!;
-      report = validateThemeJson(input.content, input.path!, 'validate').report;
+      report = validateThemeJson(input.content, input.path!, 'validate', (await loadConfig(apiOptions)).wordpress).report;
     } else if (inputs.some((input) => input.theme) || await isThemeDirectory(globOrStdin)) {
       report = await validateThemeInputs(inputs, apiOptions, globOrStdin);
     } else {
@@ -919,6 +919,7 @@ function routeDirectAuthorInvocation(argv: string[]): void {
 
 function addSharedOptions(command: Command, options: { output?: boolean } = {}): Command {
   const withCommon = command
+    .option('--wordpress <version>', 'WordPress target (7.1 or 7.2)')
     .option('--config <path>', 'path to block-runner config')
     .option('--json', 'emit JSON report')
     .option('--strict', 'fail on strict warnings')
@@ -1125,7 +1126,7 @@ async function validateThemeInputs(
   options: CommonOptions,
   themeRoot?: string,
 ): Promise<BlockRunnerReport> {
-  const strict = (await loadConfig(options)).strict === true;
+  const { strict = false, wordpress } = await loadConfig(options);
   const results: Array<{ report: BlockRunnerReport; file: string }> = [];
   let themeJson: unknown;
   for (const input of inputs) {
@@ -1140,7 +1141,7 @@ async function validateThemeInputs(
   if (themeRoot) {
     const themeJsonPath = path.join(themeRoot, 'theme.json');
     if (existsSync(themeJsonPath)) {
-      const checked = validateThemeJson(await readFile(themeJsonPath, 'utf8'), themeJsonPath, 'validate');
+      const checked = validateThemeJson(await readFile(themeJsonPath, 'utf8'), themeJsonPath, 'validate', wordpress);
       themeJson = checked.parsed;
       results.push({ report: checked.report, file: 'theme.json' });
     }
@@ -1155,11 +1156,11 @@ async function fixThemeInputs(
   write: boolean,
   themeRoot?: string,
 ): Promise<BlockRunnerReport> {
-  const strict = (await loadConfig(options)).strict === true;
+  const { strict = false, wordpress } = await loadConfig(options);
   const results: Array<{ report: BlockRunnerReport; file: string; changed?: boolean }> = [];
   const themeJsonPath = themeRoot ? path.join(themeRoot, 'theme.json') : undefined;
   const checkedThemeJson = themeJsonPath && existsSync(themeJsonPath)
-    ? validateThemeJson(await readFile(themeJsonPath, 'utf8'), themeJsonPath, 'fix')
+    ? validateThemeJson(await readFile(themeJsonPath, 'utf8'), themeJsonPath, 'fix', wordpress)
     : undefined;
   const referenceItems = themeRoot
     ? await findThemeReferenceIssues(themeRoot, inputs.flatMap((input) => input.theme ? [input.theme] : []), checkedThemeJson?.parsed)

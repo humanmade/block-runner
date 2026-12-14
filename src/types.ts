@@ -357,6 +357,7 @@ export interface RuleConfig {
 export type StylingRung = 'strict' | 'relaxed' | 'open';
 
 export interface BlockRunnerConfig {
+  wordpress?: import('./wordpress.js').WordPressTarget;
   strict?: boolean;
   styling?: StylingRung;
   media?: MediaConfig;
@@ -367,6 +368,7 @@ export interface BlockRunnerConfig {
 }
 
 export interface CommonOptions {
+  wordpress?: import('./wordpress.js').WordPressTarget;
   configPath?: string;
   sourcePath?: string;
   strict?: boolean;

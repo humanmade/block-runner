@@ -114,3 +114,13 @@ function runCli(args: string[]): Promise<{ code: number | null; stdout: string; 
     child.on('close', (code) => resolve({ code, stdout, stderr }));
   });
 }
+
+it('keeps the 7.2 schema isolated from default validation', async () => {
+  const project = await copiedTheme('valid-theme');
+  const file = path.join(project, 'theme.json');
+  await writeFile(file, JSON.stringify({ version: 3, settings: { typography: { textShadow: true } } }));
+  const current = await runCli(['validate', file, '--wordpress', '7.2', '--json']);
+  expect(JSON.parse(current.stdout).ok).toBe(true);
+  const previous = await runCli(['validate', file, '--json']);
+  expect(JSON.parse(previous.stdout).ok).toBe(false);
+});
