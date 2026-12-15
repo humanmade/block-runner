@@ -194,7 +194,7 @@ function compareInstalledDependencyInventories(proofEnabled, basic) {
 
 function proofToolingInstallCommand(manifest, profile) {
   const required = profile === 'full' ? PROOF_TOOLING : PROOF_TOOLING.slice(0, 4);
-  return `npm install --save-dev --save-exact ${required.map((name) => `${name}@${manifest.devDependencies?.[name]}`).join(' ')}`;
+  return `npm install --ignore-scripts --save-dev --save-exact ${required.map((name) => `${name}@${manifest.devDependencies?.[name]}`).join(' ')}`;
 }
 
 function run(command, args, { cwd = ROOT, expectedStatus = 0, env = process.env } = {}) {

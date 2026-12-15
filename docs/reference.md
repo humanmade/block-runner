@@ -165,13 +165,14 @@ is external tooling when selected for context, token or media resolution, and fo
 `site plan`, `apply`, `drift` and `pull`.
 
 The browser-proof packages are optional peers with compatible caret ranges, absent from a basic
-installation. The proof setup below deliberately pins the known-good versions for reproducible
-real-WordPress proof.
+installation. Install these exact versions alongside Block Runner. The commands skip
+dependency install scripts, including the optional native filesystem installer pulled in by
+WordPress Playground. Chromium still needs its own explicit install step.
 
 Set up the runtime/editor proof boundary before requesting `runtime` or `editor`:
 
 ```sh
-npm install --save-dev --save-exact \
+npm install --ignore-scripts --save-dev --save-exact \
   @wordpress/env@12.2.0 \
   @playwright/test@1.65.1 \
   @wordpress/e2e-test-utils-playwright@3.3.0 \
@@ -182,7 +183,7 @@ npx --no-install playwright install chromium
 The `full` profile adds the visual-proof pair:
 
 ```sh
-npm install --save-dev --save-exact pixelmatch@8.0.0 pngjs@7.0.0
+npm install --ignore-scripts --save-dev --save-exact pixelmatch@8.0.0 pngjs@7.0.0
 ```
 
 Proof never downloads tooling or browsers or calls a model. Missing or mismatched tooling blocks

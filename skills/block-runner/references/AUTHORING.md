@@ -8,7 +8,7 @@ design into a semantic proposal; deterministic `author()` returns the canonical 
 **`GeneratedAuthoringPlan`**, produces executable source, and serializes blocks. This is deliberately
 different from converting a design into page `post_content`.
 
-Registered-block authoring is available in 0.9.0. Use the project's installed version with
+Use the project's installed version with
 `npx --no-install block-runner`. An installed skill pins runtime commands to the version that
 installed it; keep the compiler and guide aligned.
 
@@ -316,12 +316,11 @@ same locally installed Block Runner version, then install Chromium yourself. Thi
 a browser download or model call from the proof command:
 
 ```bash
-npm install --save-dev --save-exact \
-  /absolute/path/to/block-runner-0.9.0.tgz \
-  @wordpress/env@12.0.0 \
-  @playwright/test@1.64.1 \
-  @wordpress/e2e-test-utils-playwright@3.1.0 \
-  axe-core@4.14.0 \
+npm install --ignore-scripts --save-dev --save-exact \
+  @wordpress/env@12.2.0 \
+  @playwright/test@1.65.1 \
+  @wordpress/e2e-test-utils-playwright@3.3.0 \
+  axe-core@4.14.1 \
   pixelmatch@8.0.0 \
   pngjs@7.0.0
 npx --no-install playwright install chromium

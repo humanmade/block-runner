@@ -2344,7 +2344,7 @@ function unavailableChromiumBrowserMessage(): string {
 
 function proofToolingInstallCommand(profile: ProofProfileName): string {
   const required = proofToolingForProfile(profile);
-  return required.length === 0 ? 'no optional proof tooling is required for this headless claim' : `npm install --save-dev --save-exact ${required.map((name) => `${name}@${proofToolingVersion(name)}`).join(' ')}`;
+  return required.length === 0 ? 'no optional proof tooling is required for this headless claim' : `npm install --ignore-scripts --save-dev --save-exact ${required.map((name) => `${name}@${proofToolingVersion(name)}`).join(' ')}`;
 }
 
 function proofToolingForProfile(profile: ProofProfileName): readonly (typeof PROOF_TOOLING)[number][] {
