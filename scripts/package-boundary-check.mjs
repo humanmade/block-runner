@@ -22,6 +22,12 @@ const PROOF_TOOLING = [
   'pngjs',
 ];
 
+const PROOF_OVERRIDES = [
+  'overrides.@wordpress/env.rimraf=6.1.4',
+  'overrides.@wordpress/env.@wp-playground/cli.ws=8.23.0',
+  'overrides.@wordpress/env.@wp-playground/cli.qs=6.17.1',
+];
+
 const packDirectory = mkdtempSync(path.join(tmpdir(), 'block-runner-package-boundary-'));
 run('npm', ['pack', '--ignore-scripts', '--pack-destination', packDirectory]);
 const tarballs = readdirSync(packDirectory).filter((file) => file.endsWith('.tgz'));
@@ -105,6 +111,7 @@ async function verifyBasicConsumer({ consumer, packageRoot, cli, require }) {
 
 async function verifyProofConsumer({ consumer, packageRoot, cli, require }) {
   const manifest = require('block-runner/package.json');
+  run('npm', ['pkg', 'set', ...PROOF_OVERRIDES], { cwd: consumer });
   const pins = PROOF_TOOLING.map((name) => `${name}@${manifest.devDependencies[name]}`);
   run('npm', ['install', '--ignore-scripts', '--no-audit', '--no-fund', '--save-dev', '--save-exact', ...pins], { cwd: consumer });
   for (const name of PROOF_TOOLING) {
@@ -204,7 +211,8 @@ function compareInstalledDependencyInventories(proofEnabled, basic) {
 
 function proofToolingInstallCommand(manifest, profile) {
   const required = profile === 'full' ? PROOF_TOOLING : PROOF_TOOLING.slice(0, 4);
-  return `npm install --ignore-scripts --save-dev --save-exact ${required.map((name) => `${name}@${manifest.devDependencies?.[name]}`).join(' ')}`;
+  const settings = PROOF_OVERRIDES.map((setting) => `'${setting}'`).join(' ');
+  return `npm pkg set ${settings} && npm install --ignore-scripts --save-dev --save-exact ${required.map((name) => `${name}@${manifest.devDependencies?.[name]}`).join(' ')}`;
 }
 
 function run(command, args, { cwd = ROOT, expectedStatus = 0, env = process.env } = {}) {

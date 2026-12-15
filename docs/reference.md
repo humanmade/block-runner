@@ -174,9 +174,16 @@ installation. Install these exact versions alongside Block Runner. The commands 
 dependency install scripts, including the optional native filesystem installer pulled in by
 WordPress Playground. Chromium still needs its own explicit install step.
 
-Set up the runtime/editor proof boundary before requesting `runtime` or `editor`:
+Use a dedicated npm project with Block Runner installed. npm only applies overrides
+from the root project. The first command edits that project's `package.json` to
+keep patched dependencies under `@wordpress/env`. Review any existing overrides
+there first. Commit the resulting lockfile and run `npm audit` after installation.
 
 ```sh
+npm pkg set \
+  'overrides.@wordpress/env.rimraf=6.1.4' \
+  'overrides.@wordpress/env.@wp-playground/cli.ws=8.23.0' \
+  'overrides.@wordpress/env.@wp-playground/cli.qs=6.17.1'
 npm install --ignore-scripts --save-dev --save-exact \
   @wordpress/env@12.2.0 \
   @playwright/test@1.65.1 \

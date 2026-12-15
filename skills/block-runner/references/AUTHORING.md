@@ -311,11 +311,16 @@ Headless validation, source generation, or a successful build is not a full succ
 the final plugin ZIP, then select the narrowest proof claim that matches the artifact. A full
 proof is exhaustive; it is not the only credible claim for an artifact that does not promise
 pattern overrides.
-Real-WordPress proof is an explicit optional setup: install the exact proof tooling alongside the
-same locally installed Block Runner version, then install Chromium yourself. This never triggers
-a browser download or model call from the proof command:
+For optional WordPress proof, use a dedicated npm project with Block Runner installed.
+Review existing overrides before running `npm pkg set`. It edits the root `package.json`
+to pin patched dependencies under `@wordpress/env`. Run `npm audit` after installation
+and commit the lockfile. Chromium is a separate install.
 
 ```bash
+npm pkg set \
+  'overrides.@wordpress/env.rimraf=6.1.4' \
+  'overrides.@wordpress/env.@wp-playground/cli.ws=8.23.0' \
+  'overrides.@wordpress/env.@wp-playground/cli.qs=6.17.1'
 npm install --ignore-scripts --save-dev --save-exact \
   @wordpress/env@12.2.0 \
   @playwright/test@1.65.1 \

@@ -27,6 +27,14 @@ describe('canonical agent skill', () => {
     for (const file of ['docs/reference.md', 'skills/block-runner/references/AUTHORING.md']) {
       const text = await readFile(new URL(`../../${file}`, import.meta.url), 'utf8');
       const commands = text.replace(/\\\n/g, ' ').split('\n').filter((line) => line.startsWith('npm install '));
+      const { overrides } = manifest;
+      for (const setting of [
+        `overrides.@wordpress/env.rimraf=${overrides['rimraf@^5.0.10']}`,
+        `overrides.@wordpress/env.@wp-playground/cli.ws=${overrides['ws@>=8.0.0 <8.23.0']}`,
+        `overrides.@wordpress/env.@wp-playground/cli.qs=${overrides['qs@<6.16.0']}`,
+      ]) {
+        expect(text, file).toContain(`'${setting}'`);
+      }
       for (const name of Object.keys(manifest.peerDependenciesMeta)) {
         const pin = `${name}@${manifest.devDependencies[name]}`;
         const command = commands.find((line) => line.split(/\s+/).includes(pin));

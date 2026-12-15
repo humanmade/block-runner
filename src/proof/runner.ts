@@ -54,6 +54,7 @@ const packageJson = JSON.parse(readFileSync(path.join(projectRoot, 'package.json
   dependencies?: Record<string, string>;
   devDependencies?: Record<string, string>;
   peerDependencies?: Record<string, string>;
+  overrides: Record<string, string>;
 };
 const defaultWpEnvConfig = path.join(projectRoot, 'proof', 'wp-env.json');
 const bundledProofDependencyPins = path.join(projectRoot, 'proof', 'dependency-pins.json');
@@ -2313,7 +2314,8 @@ function unavailableProofTooling(profile: ProofProfileName): string[] {
 function unavailableProofToolingMessage(profile: ProofProfileName, unavailable: readonly string[]): string {
   return [
     `The ${profile} WordPress proof needs optional tooling that is unavailable or not pinned: ${unavailable.join(', ')}.`,
-    `Install the exact proof toolchain in this project: ${proofToolingInstallCommand(profile)}`,
+    'Use a dedicated npm proof project with Block Runner installed. Review any existing @wordpress/env overrides before changing them.',
+    proofToolingInstallCommand(profile),
     'Then install the browser explicitly: npx --no-install playwright install chromium',
     'A working Docker CLI and daemon are also required for real-WordPress proof. No tooling was downloaded or started.',
   ].join(' ');
@@ -2344,7 +2346,17 @@ function unavailableChromiumBrowserMessage(): string {
 
 function proofToolingInstallCommand(profile: ProofProfileName): string {
   const required = proofToolingForProfile(profile);
-  return required.length === 0 ? 'no optional proof tooling is required for this headless claim' : `npm install --ignore-scripts --save-dev --save-exact ${required.map((name) => `${name}@${proofToolingVersion(name)}`).join(' ')}`;
+  if (required.length === 0) return 'no optional proof tooling is required for this headless claim';
+  // npm only honours root overrides. Limit the consumer changes to wp-env.
+  const overrides = packageJson.overrides;
+  const pins = required.map((name) => `${name}@${proofToolingVersion(name)}`).join(' ');
+  return [
+    'npm pkg set',
+    `'overrides.@wordpress/env.rimraf=${overrides['rimraf@^5.0.10']}'`,
+    `'overrides.@wordpress/env.@wp-playground/cli.ws=${overrides['ws@>=8.0.0 <8.23.0']}'`,
+    `'overrides.@wordpress/env.@wp-playground/cli.qs=${overrides['qs@<6.16.0']}'`,
+    `&& npm install --ignore-scripts --save-dev --save-exact ${pins}`,
+  ].join(' ');
 }
 
 function proofToolingForProfile(profile: ProofProfileName): readonly (typeof PROOF_TOOLING)[number][] {
