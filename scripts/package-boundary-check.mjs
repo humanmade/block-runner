@@ -29,19 +29,19 @@ if (tarballs.length !== 1) throw new Error(`Expected one packed artifact, found 
 const tarball = path.join(packDirectory, tarballs[0]);
 
 const basic = installPacked(tarball, 'basic');
-const manifest = basic.require('block-runner/package.json');
+const basicInventory = installedDependencyInventoryFor(basic.consumer, { basic: true });
 await verifyBasicConsumer(basic);
 
 const proof = installPacked(tarball, 'proof');
 await verifyProofConsumer(proof);
 const installedDependencyInventory = compareInstalledDependencyInventories(
   installedDependencyInventoryFor(proof.consumer),
-  installedDependencyInventoryFor(basic.consumer),
+  basicInventory,
 );
 
 console.log(JSON.stringify({
   installedDependencyInventory,
-  basicConsumer: { proofPackages: 'absent', commands: ['convert', 'assemble', 'validate', 'fix', 'author'] },
+  basicConsumer: { proofPackages: 'absent', installScripts: 'absent', commands: ['convert', 'assemble', 'validate', 'fix', 'author'] },
   proofEnabledConsumer: { proofPackages: 'explicitly-pinned', browserDownload: 'not-requested', docker: 'not-started' },
 }, null, 2));
 
@@ -156,12 +156,22 @@ async function verifyProofConsumer({ consumer, packageRoot, cli, require }) {
   }
 }
 
-function installedDependencyInventoryFor(consumer) {
+function installedDependencyInventoryFor(consumer, { basic = false } = {}) {
   const lock = JSON.parse(readFileSync(path.join(consumer, 'package-lock.json'), 'utf8'));
   const inventory = new Set();
-  for (const [location, metadata] of Object.entries(lock.packages ?? {})) {
+  for (const [location, metadata] of Object.entries(lock.packages)) {
     const name = packageNameAt(location);
-    if (name && typeof metadata?.version === 'string') inventory.add(`${name}@${metadata.version}`);
+    if (!name) continue;
+    // Inspect nested entries too. --ignore-scripts prevents execution but still
+    // records hooks in the lockfile a normal npm install would use.
+    if (basic && metadata.hasInstallScript) {
+      throw new Error(`Basic installation would run an install script from ${location}@${metadata.version}`);
+    }
+    if (basic && (PROOF_TOOLING.includes(name) || name.startsWith('@wp-playground/')
+      || name.startsWith('@php-wasm/') || name === 'fs-ext-extra-prebuilt')) {
+      throw new Error(`Basic installation includes optional proof tooling: ${location}@${metadata.version}`);
+    }
+    if (typeof metadata.version === 'string') inventory.add(`${name}@${metadata.version}`);
   }
   return [...inventory].sort();
 }
