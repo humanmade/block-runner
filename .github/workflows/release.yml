@@ -24,7 +24,8 @@ jobs:
           registry-url: https://registry.npmjs.org
       # npm 12 supports Trusted Publishing on the patched Node baseline.
       - run: npm install -g npm@12.2.3
-      - run: npm ci --engine-strict
+      - run: npm ci --engine-strict --ignore-scripts
+      - run: npm run build
       - name: Verify benchmark and evidence tooling
         run: npm run test:tools
       - run: npx --no-install playwright install --with-deps chromium

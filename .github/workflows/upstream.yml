@@ -61,7 +61,8 @@ jobs:
           node-version: 24.24.0
           cache: npm
       - run: npm install -g npm@12.2.3
-      - run: npm ci --engine-strict
+      - run: npm ci --engine-strict --ignore-scripts
+      - run: npm run build
       - run: npx --no-install vitest run dev/test/convert-preservation.test.ts dev/test/editor-variants.test.ts dev/test/wordpress-target.test.ts
       - run: npx --no-install playwright install --with-deps chromium
       - run: npx --no-install vitest run --config vitest.gutenberg-compat.config.ts
