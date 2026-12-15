@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Keep inline HTML and intent JSON out of file matching, even when a local filename matches a wildcard in the input. Use stdin for arbitrary generated content.
+- Skip dependency install scripts in the optional WordPress proof setup. The authoring guide now uses the same proof versions as the CLI.
+
 ## 1.1.0 · 2026-12-14
 
 - Convert repeated questions and answers into native Accordion blocks and supported image and copy layouts into Media & Text. Keep audio and video captions, grid images, accessible names and ordered list numbering.

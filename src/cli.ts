@@ -1473,8 +1473,18 @@ function ensureSafeOutputTarget(
 function looksLikeInlineIntent(value: string): boolean {
   // Intent accepts fenced or marked JSON and prose around an object or array.
   // Keep filename patterns such as [ab].json and {header,footer}.json working.
-  return value.includes('===INTENT_START===') || value.includes('```')
-    || /\{\s*["}]|\[\s*["{\]]/.test(value);
+  if (value.includes('===INTENT_START===') || value.includes('```')
+    || /\{\s*["}]|\[\s*["{]/.test(value)) return true;
+
+  // Even an invalid tree like [1] must reach intent validation. A character
+  // class such as [a-z] is still a glob.
+  const trimmed = value.trim();
+  if (!trimmed.startsWith('[') || !trimmed.endsWith(']')) return false;
+  try {
+    return Array.isArray(JSON.parse(trimmed));
+  } catch {
+    return false;
+  }
 }
 
 function looksLikeInlineHtml(value: string): boolean {

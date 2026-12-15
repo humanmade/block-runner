@@ -81,6 +81,11 @@ block-runner plugin preview ./generated-block --host ./my-plugin
 block-runner plugin preview ./generated-block --standalone ./my-notice-plugin
 ```
 
+For generated or untrusted content, pipe the input to `convert -`, `assemble -` or
+`author -`. Standard input always carries content. The CLI recognises inline HTML
+and intent JSON before looking for files. Other positional inputs can select local
+files or expand as globs, so only pass paths and patterns you trust.
+
 `plugin preview` never writes. Its fingerprint binds the exact target files; pass it to
 `plugin write --confirm <fingerprint>`. Existing PHP or `package.json` files are marked as
 separate replacement approvals, so their absolute preview paths must also be supplied with

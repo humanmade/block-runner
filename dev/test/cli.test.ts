@@ -499,10 +499,10 @@ describe('CLI', () => {
     expect(result.stdout).not.toContain('From disk');
   });
 
-  it('reports invalid inline intent even when its brackets match a local file', async () => {
+  it.each([['["x"]', 'x'], ['[1]', '1']])('reports invalid inline intent %s even when its brackets match a local file', async (intent, filename) => {
     const dir = await mkdtemp(path.join(tmpdir(), 'block-runner-cli-'));
-    await writeFile(path.join(dir, 'x'), '{"block":"core/paragraph","text":"From disk"}');
-    const result = await runCli(['assemble', '["x"]', '--json'], '', {}, dir);
+    await writeFile(path.join(dir, filename), '{"block":"core/paragraph","text":"From disk"}');
+    const result = await runCli(['assemble', intent, '--json'], '', {}, dir);
     expect(result.code).toBe(1);
     expect(JSON.parse(result.stdout).items[0].reason).toContain('blocks[0]');
     expect(result.stdout).not.toContain('From disk');
