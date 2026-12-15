@@ -50,7 +50,7 @@ describe('Node support contract', () => {
     expect(node22Job).toContain('node-version: 22.24.0');
     expect(node22Job).toContain('npm run smoke:package');
     expect(ci).toContain('test, packed-node22, package-boundary, wordpress-proof]');
-    expect(ci).toContain('npm ci --engine-strict');
+    expect(ci).toContain('npm ci --engine-strict --ignore-scripts');
     expect(ci).toContain('npm run smoke:package');
   });
 

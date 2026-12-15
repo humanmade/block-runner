@@ -72,7 +72,8 @@ jobs:
           node-version: 24.24.0
           cache: npm
       - run: npm install -g npm@12.2.3
-      - run: npm ci --engine-strict
+      - run: npm ci --engine-strict --ignore-scripts
+      - run: npm run build
       - name: Verify documentation contracts
         run: npx --no-install vitest run dev/test/skill.test.ts dev/test/node-support.test.ts
       - run: npm run check:private
@@ -134,7 +135,8 @@ jobs:
           node-version: 24.24.0
           cache: npm
       - run: npm install -g npm@12.2.3
-      - run: npm ci --engine-strict
+      - run: npm ci --engine-strict --ignore-scripts
+      - run: npm run build
       - name: Verify documentation and skill CLI contracts
         run: npx --no-install vitest run dev/test/skill.test.ts dev/test/node-support.test.ts dev/test/cli.test.ts
       - name: Verify benchmark and evidence tooling
@@ -188,7 +190,8 @@ jobs:
           cache: npm
       # Pin the package manager across the security-patched Node matrix.
       - run: npm install -g npm@12.2.3
-      - run: npm ci --engine-strict
+      - run: npm ci --engine-strict --ignore-scripts
+      - run: npm run build
       - name: Verify
         run: npm run verify
       - name: Verify benchmark and evidence tooling
@@ -211,7 +214,7 @@ jobs:
           node-version: 24.24.0
           cache: npm
       - run: npm install -g npm@12.2.3
-      - run: npm ci --engine-strict
+      - run: npm ci --engine-strict --ignore-scripts
       - run: npm run build
       - uses: actions/setup-node@v7.1.0
         with:
@@ -233,7 +236,7 @@ jobs:
           node-version: 24.24.0
           cache: npm
       - run: npm install -g npm@12.2.3
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - run: npm run build
       - name: Verify basic and proof-enabled packed consumers
         run: npm run test:package
@@ -252,7 +255,8 @@ jobs:
           node-version: 24.24.0
           cache: npm
       - run: npm install -g npm@12.2.3
-      - run: npm ci --engine-strict
+      - run: npm ci --engine-strict --ignore-scripts
+      - run: npm run build
       - run: npx --no-install playwright install --with-deps chromium
       - name: Collect native WordPress Heading and Paragraph controls
         env:

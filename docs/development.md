@@ -3,7 +3,7 @@
 Use Node 24.22.1+ on 24.x or 26.12.1+ for repository development and WordPress proof. The latest WordPress tooling requires Node 24+, while the packed CLI and library also support Node 22.23.4+ on 22.x:
 
 ```sh
-npm ci
+npm ci --ignore-scripts
 npm run build
 ```
 
@@ -128,7 +128,8 @@ WordPress 7.1.5, WordPress 7.2 and WordPress 7.2 with Gutenberg 24.6.0.
 It uses ports 8891–8893 and refuses to claim an already-running lane.
 
 ```sh
-npm ci
+npm ci --ignore-scripts
+npm run build
 npx --no-install playwright install chromium
 BLOCK_RUNNER_COMPAT_OUTPUT_DIR=/tmp/block-runner-compat \
   npx --no-install vitest run --config vitest.gutenberg-compat.config.ts

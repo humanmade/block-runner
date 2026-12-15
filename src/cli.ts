@@ -983,6 +983,12 @@ async function readInputs(
     return [{ path: '<stdin>', content: await readStdin() }];
   }
 
+  // Never let a matching file or glob replace recognizable author-supplied content.
+  if ((options.allowInline && looksLikeInlineHtml(target))
+    || (options.allowRawInline && looksLikeInlineIntent(target))) {
+    return [{ path: '<inline>', content: target }];
+  }
+
   if (existsSync(target)) {
     const stats = await stat(target);
     if (stats.isDirectory() && options.allowTheme) {
@@ -1003,9 +1009,6 @@ async function readInputs(
 
   if (files.length === 0) {
     if (options.allowRawInline) {
-      return [{ path: '<inline>', content: target }];
-    }
-    if (options.allowInline && looksLikeInlineHtml(target)) {
       return [{ path: '<inline>', content: target }];
     }
     throw new Error(`No files matched: ${target}`);
@@ -1464,6 +1467,23 @@ function ensureSafeOutputTarget(
   const inputPath = inputs.length === 1 ? inputs[0]?.path : undefined;
   if (inputPath && inputPath !== '<stdin>' && inputPath !== '<inline>' && path.resolve(inputPath) === path.resolve(options.out)) {
     throw new Error('--out must not overwrite the input file');
+  }
+}
+
+function looksLikeInlineIntent(value: string): boolean {
+  // Intent accepts fenced or marked JSON and prose around an object or array.
+  // Keep filename patterns such as [ab].json and {header,footer}.json working.
+  if (value.includes('===INTENT_START===') || value.includes('```')
+    || /\{\s*["}]|\[\s*["{]/.test(value)) return true;
+
+  // Even an invalid tree like [1] must reach intent validation. A character
+  // class such as [a-z] is still a glob.
+  const trimmed = value.trim();
+  if (!trimmed.startsWith('[') || !trimmed.endsWith(']')) return false;
+  try {
+    return Array.isArray(JSON.parse(trimmed));
+  } catch {
+    return false;
   }
 }
 

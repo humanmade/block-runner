@@ -22,7 +22,7 @@ export default {
 From a checkout, build the CLI and run the example with a literal input:
 
 ```sh
-npm ci
+npm ci --ignore-scripts
 npm run build
 npx --no-install block-runner convert '<p data-notice>Service update</p>' --config examples/custom-rule.mjs
 ```

@@ -490,6 +490,32 @@ describe('CLI', () => {
     expect(version.stdout.trim()).toBe(packageVersion);
   });
 
+  it('keeps inline HTML separate from filenames matching its wildcards', async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), 'block-runner-cli-'));
+    await writeFile(path.join(dir, '<hr>local.html'), '<p>From disk</p>');
+    const result = await runCli(['convert', '<hr>*'], '', {}, dir);
+    expect(result.code).toBe(0);
+    expect(result.stdout).toContain('wp:separator');
+    expect(result.stdout).not.toContain('From disk');
+  });
+
+  it.each([['["x"]', 'x'], ['[1]', '1']])('reports invalid inline intent %s even when its brackets match a local file', async (intent, filename) => {
+    const dir = await mkdtemp(path.join(tmpdir(), 'block-runner-cli-'));
+    await writeFile(path.join(dir, filename), '{"block":"core/paragraph","text":"From disk"}');
+    const result = await runCli(['assemble', intent, '--json'], '', {}, dir);
+    expect(result.code).toBe(1);
+    expect(JSON.parse(result.stdout).items[0].reason).toContain('blocks[0]');
+    expect(result.stdout).not.toContain('From disk');
+  });
+
+  it('still expands filename patterns for intent files', async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), 'block-runner-cli-'));
+    await writeFile(path.join(dir, 'a.json'), '{"block":"core/paragraph","text":"From disk"}');
+    const result = await runCli(['assemble', '[ab].json'], '', {}, dir);
+    expect(result.code).toBe(0);
+    expect(result.stdout).toContain('From disk');
+  });
+
   it('converts inline HTML positionals', async () => {
     const result = await runCli(['convert', '<p>Hello</p>', '--json']);
     const report = JSON.parse(result.stdout) as { ok: boolean; output: string };

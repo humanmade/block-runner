@@ -22,6 +22,12 @@ const PROOF_TOOLING = [
   'pngjs',
 ];
 
+const PROOF_OVERRIDES = [
+  'overrides.@wordpress/env.rimraf=6.1.4',
+  'overrides.@wordpress/env.@wp-playground/cli.ws=8.23.0',
+  'overrides.@wordpress/env.@wp-playground/cli.qs=6.17.1',
+];
+
 const packDirectory = mkdtempSync(path.join(tmpdir(), 'block-runner-package-boundary-'));
 run('npm', ['pack', '--ignore-scripts', '--pack-destination', packDirectory]);
 const tarballs = readdirSync(packDirectory).filter((file) => file.endsWith('.tgz'));
@@ -29,19 +35,19 @@ if (tarballs.length !== 1) throw new Error(`Expected one packed artifact, found 
 const tarball = path.join(packDirectory, tarballs[0]);
 
 const basic = installPacked(tarball, 'basic');
-const manifest = basic.require('block-runner/package.json');
+const basicInventory = installedDependencyInventoryFor(basic.consumer, { basic: true });
 await verifyBasicConsumer(basic);
 
 const proof = installPacked(tarball, 'proof');
 await verifyProofConsumer(proof);
 const installedDependencyInventory = compareInstalledDependencyInventories(
   installedDependencyInventoryFor(proof.consumer),
-  installedDependencyInventoryFor(basic.consumer),
+  basicInventory,
 );
 
 console.log(JSON.stringify({
   installedDependencyInventory,
-  basicConsumer: { proofPackages: 'absent', commands: ['convert', 'assemble', 'validate', 'fix', 'author'] },
+  basicConsumer: { proofPackages: 'absent', installScripts: 'absent', commands: ['convert', 'assemble', 'validate', 'fix', 'author'] },
   proofEnabledConsumer: { proofPackages: 'explicitly-pinned', browserDownload: 'not-requested', docker: 'not-started' },
 }, null, 2));
 
@@ -105,6 +111,7 @@ async function verifyBasicConsumer({ consumer, packageRoot, cli, require }) {
 
 async function verifyProofConsumer({ consumer, packageRoot, cli, require }) {
   const manifest = require('block-runner/package.json');
+  run('npm', ['pkg', 'set', ...PROOF_OVERRIDES], { cwd: consumer });
   const pins = PROOF_TOOLING.map((name) => `${name}@${manifest.devDependencies[name]}`);
   run('npm', ['install', '--ignore-scripts', '--no-audit', '--no-fund', '--save-dev', '--save-exact', ...pins], { cwd: consumer });
   for (const name of PROOF_TOOLING) {
@@ -156,12 +163,22 @@ async function verifyProofConsumer({ consumer, packageRoot, cli, require }) {
   }
 }
 
-function installedDependencyInventoryFor(consumer) {
+function installedDependencyInventoryFor(consumer, { basic = false } = {}) {
   const lock = JSON.parse(readFileSync(path.join(consumer, 'package-lock.json'), 'utf8'));
   const inventory = new Set();
-  for (const [location, metadata] of Object.entries(lock.packages ?? {})) {
+  for (const [location, metadata] of Object.entries(lock.packages)) {
     const name = packageNameAt(location);
-    if (name && typeof metadata?.version === 'string') inventory.add(`${name}@${metadata.version}`);
+    if (!name) continue;
+    // Inspect nested entries too. --ignore-scripts prevents execution but still
+    // records hooks in the lockfile a normal npm install would use.
+    if (basic && metadata.hasInstallScript) {
+      throw new Error(`Basic installation would run an install script from ${location}@${metadata.version}`);
+    }
+    if (basic && (PROOF_TOOLING.includes(name) || name.startsWith('@wp-playground/')
+      || name.startsWith('@php-wasm/') || name === 'fs-ext-extra-prebuilt')) {
+      throw new Error(`Basic installation includes optional proof tooling: ${location}@${metadata.version}`);
+    }
+    if (typeof metadata.version === 'string') inventory.add(`${name}@${metadata.version}`);
   }
   return [...inventory].sort();
 }
@@ -194,7 +211,8 @@ function compareInstalledDependencyInventories(proofEnabled, basic) {
 
 function proofToolingInstallCommand(manifest, profile) {
   const required = profile === 'full' ? PROOF_TOOLING : PROOF_TOOLING.slice(0, 4);
-  return `npm install --save-dev --save-exact ${required.map((name) => `${name}@${manifest.devDependencies?.[name]}`).join(' ')}`;
+  const settings = PROOF_OVERRIDES.map((setting) => `'${setting}'`).join(' ');
+  return `npm pkg set ${settings} && npm install --ignore-scripts --save-dev --save-exact ${required.map((name) => `${name}@${manifest.devDependencies?.[name]}`).join(' ')}`;
 }
 
 function run(command, args, { cwd = ROOT, expectedStatus = 0, env = process.env } = {}) {

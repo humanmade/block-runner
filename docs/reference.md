@@ -81,6 +81,11 @@ block-runner plugin preview ./generated-block --host ./my-plugin
 block-runner plugin preview ./generated-block --standalone ./my-notice-plugin
 ```
 
+For generated or untrusted content, pipe the input to `convert -`, `assemble -` or
+`author -`. Standard input always carries content. The CLI recognises inline HTML
+and intent JSON before looking for files. Other positional inputs can select local
+files or expand as globs, so only pass paths and patterns you trust.
+
 `plugin preview` never writes. Its fingerprint binds the exact target files; pass it to
 `plugin write --confirm <fingerprint>`. Existing PHP or `package.json` files are marked as
 separate replacement approvals, so their absolute preview paths must also be supplied with
@@ -165,13 +170,21 @@ is external tooling when selected for context, token or media resolution, and fo
 `site plan`, `apply`, `drift` and `pull`.
 
 The browser-proof packages are optional peers with compatible caret ranges, absent from a basic
-installation. The proof setup below deliberately pins the known-good versions for reproducible
-real-WordPress proof.
+installation. Install these exact versions alongside Block Runner. The commands skip
+dependency install scripts, including the optional native filesystem installer pulled in by
+WordPress Playground. Chromium still needs its own explicit install step.
 
-Set up the runtime/editor proof boundary before requesting `runtime` or `editor`:
+Use a dedicated npm project with Block Runner installed. npm only applies overrides
+from the root project. The first command edits that project's `package.json` to
+keep patched dependencies under `@wordpress/env`. Review any existing overrides
+there first. Commit the resulting lockfile and run `npm audit` after installation.
 
 ```sh
-npm install --save-dev --save-exact \
+npm pkg set \
+  'overrides.@wordpress/env.rimraf=6.1.4' \
+  'overrides.@wordpress/env.@wp-playground/cli.ws=8.23.0' \
+  'overrides.@wordpress/env.@wp-playground/cli.qs=6.17.1'
+npm install --ignore-scripts --save-dev --save-exact \
   @wordpress/env@12.2.0 \
   @playwright/test@1.65.1 \
   @wordpress/e2e-test-utils-playwright@3.3.0 \
@@ -182,7 +195,7 @@ npx --no-install playwright install chromium
 The `full` profile adds the visual-proof pair:
 
 ```sh
-npm install --save-dev --save-exact pixelmatch@8.0.0 pngjs@7.0.0
+npm install --ignore-scripts --save-dev --save-exact pixelmatch@8.0.0 pngjs@7.0.0
 ```
 
 Proof never downloads tooling or browsers or calls a model. Missing or mismatched tooling blocks
